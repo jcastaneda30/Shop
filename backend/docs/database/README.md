@@ -113,4 +113,4 @@ Every status change is conditional (`... WHERE id = :id AND status = 'PENDING'`)
 
 ### Sensitive data
 
-Card data is tokenized in the frontend and never reaches the database. Only `card_brand` and `card_last_four` are stored for display.
+No card or bank data is stored. Card data is sent from the frontend straight to the payment gateway to get a single-use token, which is only used to create the payment and is never persisted. The app has no user authentication, so it does not save cards for future purchases.
