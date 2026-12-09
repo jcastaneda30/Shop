@@ -81,8 +81,6 @@ Table transaction {
   status transaction_status [not null, default: 'PENDING']
   external_payment_id varchar(64) [unique, note: 'Gateway transaction id; null until the payment is sent']
   status_message varchar(255)
-  card_brand varchar(20) [note: 'VISA / MASTERCARD; never store full card data']
-  card_last_four char(4)
 
   expires_at timestamptz [not null, note: 'Release reserved stock if still PENDING without payment']
   finalized_at timestamptz
