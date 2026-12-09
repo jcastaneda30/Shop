@@ -1,0 +1,112 @@
+// Shop: single seller
+// Amounts in cents (integer), currency COP
+// Table naming: singular, snake_case
+// Paste into https://dbdiagram.io to render the diagram
+
+Enum transaction_status {
+  PENDING
+  APPROVED
+  DECLINED
+  VOIDED
+  ERROR
+}
+
+Enum delivery_status {
+  PENDING     [note: 'Approved, preparing shipment']
+  IN_TRANSIT
+  DELIVERED
+}
+
+Table customer {
+  id uuid [pk]
+  full_name varchar(120) [not null]
+  email varchar(254) [not null, unique, note: 'Identifies the guest customer; required by the payment gateway']
+  phone varchar(20) [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table address {
+  id uuid [pk]
+  customer_id uuid [not null, ref: > customer.id]
+  address_line_1 varchar(200) [not null]
+  address_line_2 varchar(200)
+  city varchar(100) [not null]
+  region varchar(100) [not null, note: 'Department / state']
+  postal_code varchar(12)
+  country char(2) [not null, default: 'CO']
+  recipient_name varchar(120) [not null]
+  recipient_phone varchar(20) [not null]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table product {
+  id uuid [pk]
+  name varchar(120) [not null]
+  description text [not null]
+  price_in_cents integer [not null]
+  stock integer [not null, note: 'Available units; reserved while a transaction is PENDING']
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table product_image {
+  id uuid [pk]
+  product_id uuid [not null, ref: > product.id]
+  url varchar(500) [not null]
+  alt_text varchar(200) [not null]
+  position smallint [not null, default: 0, note: '0 = main image']
+  width smallint
+  height smallint
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table transaction {
+  id uuid [pk]
+  reference varchar(64) [not null, unique, note: 'Our reference sent to the gateway (integrity signature)']
+  customer_id uuid [not null, ref: > customer.id]
+  product_id uuid [not null, ref: > product.id]
+  address_id uuid [not null, ref: > address.id]
+  quantity integer [not null, note: 'Units reserved from product stock']
+
+  // Snapshot of amounts at purchase time
+  unit_price_in_cents integer [not null]
+  product_amount_in_cents integer [not null, note: 'unit_price * quantity']
+  base_fee_in_cents integer [not null]
+  delivery_fee_in_cents integer [not null]
+  total_in_cents integer [not null]
+  currency char(3) [not null, default: 'COP']
+
+  status transaction_status [not null, default: 'PENDING']
+  external_payment_id varchar(64) [unique, note: 'Gateway transaction id; null until the payment is sent']
+  status_message varchar(255)
+  card_brand varchar(20) [note: 'VISA / MASTERCARD; never store full card data']
+  card_last_four char(4)
+
+  expires_at timestamptz [not null, note: 'Release reserved stock if still PENDING without payment']
+  finalized_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table delivery {
+  id uuid [pk]
+  transaction_id uuid [not null, unique, ref: - transaction.id]
+  status delivery_status [not null, default: 'PENDING']
+
+  // Address snapshot at purchase time
+  recipient_name varchar(120) [not null]
+  recipient_phone varchar(20) [not null]
+  address_line_1 varchar(200) [not null]
+  address_line_2 varchar(200)
+  city varchar(100) [not null]
+  region varchar(100) [not null]
+  postal_code varchar(12)
+  country char(2) [not null]
+
+  shipped_at timestamptz
+  delivered_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
