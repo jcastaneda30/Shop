@@ -46,7 +46,7 @@ The API listens on `PORT` (default `3000`). `GET /health` returns `{ "status": "
 | `npm run lint` | ESLint + Prettier |
 | `npm test` | Unit tests (`src/**/*.spec.ts`) |
 | `npm run test:cov` | Unit tests with coverage; fails below 80 % (lines, branches, functions, statements) |
-| `npm run test:e2e` | End-to-end tests (`test/**/*.e2e-spec.ts`) |
+| `npm run test:e2e` | End-to-end tests (`test/**/*.e2e-spec.ts`) against the `shop_test` database (`TEST_DATABASE_URL`), migrated and seeded before the run |
 
 > NestJS 12 ships as ES modules only, while this project compiles to CommonJS. Node loads them through `require(esm)`, and Jest does the same only when Node runs with `--experimental-vm-modules`, so the test scripts start Jest through `node` with that flag. Use the npm scripts instead of calling `jest` directly.
 
