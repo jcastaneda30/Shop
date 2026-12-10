@@ -50,7 +50,7 @@
   - "Check again" polls again from attempt 1.
   - A successful payment starts polling.
 
-- [x] **Step 4: Manual check**
+- [ ] **Step 4: Manual check** (done in the browser check of task 08a, which covers the full flow up to the result)
 
   Against the fixtures server, which approves after 3 polls, and if possible against a local backend with the sandbox:
   - `4242 4242 4242 4242` ends in `APPROVED`;
