@@ -57,6 +57,7 @@ describe('payTransaction', () => {
 
     const { checkout } = store.getState();
     expect(checkout.transaction).toEqual({ id: pendingTransactionFixture.id, status: 'PENDING' });
+    expect(checkout.result).toEqual(pendingTransactionFixture);
     expect(checkout.step).toBe('paying');
     expect(checkout.payment.status).toBe('succeeded');
     expect(vault.get()).toBeNull();
@@ -72,6 +73,7 @@ describe('payTransaction', () => {
     const { checkout } = store.getState();
     expect(checkout.step).toBe('result');
     expect(checkout.transaction).toEqual({ id: approvedTransactionFixture.id, status: 'APPROVED' });
+    expect(checkout.result).toEqual(approvedTransactionFixture);
     expect(checkout.idempotencyKey).toBeNull();
     expect(vault.get()).toBeNull();
   });

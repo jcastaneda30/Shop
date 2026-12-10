@@ -5,9 +5,8 @@ import { classifyPaymentError } from '@/lib/paymentErrors';
 import { isFinalStatus } from '@/lib/transactionStatus';
 import { POLL_INTERVAL_MS, POLL_MAX_ATTEMPTS } from './checkoutConstants';
 import { pollAttempted } from './pollActions';
-import type { TransactionSnapshot } from './checkoutSlice';
 import type { AppThunk } from '@/app/store';
-import type { CheckoutConfig, CustomerInput, Quote } from '@/services/apiTypes';
+import type { CheckoutConfig, CustomerInput, Quote, Transaction } from '@/services/apiTypes';
 
 export type RegisteredCustomer = { id: string; submitted: CustomerInput };
 
@@ -117,7 +116,7 @@ export const tokenizeCard = createAppAsyncThunk<TokenizedCard, CardFields>(
 
 const PAYMENT_UNAVAILABLE = { code: 'PAYMENT_UNAVAILABLE', message: 'We could not prepare the payment. Edit your details and try again.' };
 
-export const payTransaction = createAppAsyncThunk<TransactionSnapshot, void>(
+export const payTransaction = createAppAsyncThunk<Transaction, void>(
   'checkout/payTransaction',
   async (_: void, { dispatch, getState, extra, rejectWithValue }) => {
     const { productId, quantity, customerId, shippingAddress, idempotencyKey, config } = getState().checkout;
@@ -148,7 +147,7 @@ export const payTransaction = createAppAsyncThunk<TransactionSnapshot, void>(
       // The token is single use and has been used.
       extra.cardTokenVault.clear();
       if (!isFinalStatus(result.data.status)) dispatch(startPolling(result.data.id));
-      return { id: result.data.id, status: result.data.status };
+      return result.data;
     }
     const { code, message, details } = result.error;
     // When the outcome is unknown the request may not have arrived: keep the token for the retry.
@@ -166,7 +165,7 @@ export const payTransaction = createAppAsyncThunk<TransactionSnapshot, void>(
 );
 
 export type PollResult =
-  | { outcome: 'final'; transaction: TransactionSnapshot }
+  | { outcome: 'final'; transaction: Transaction }
   | { outcome: 'exhausted' }
   | { outcome: 'cancelled' };
 
@@ -196,7 +195,7 @@ export const pollTransaction = createAppAsyncThunk<PollResult, string>(
       // A failed request (network error included) still counts as an attempt.
       dispatch(pollAttempted());
       if (result.ok && isFinalStatus(result.data.status)) {
-        return { outcome: 'final', transaction: { id: result.data.id, status: result.data.status } };
+        return { outcome: 'final', transaction: result.data };
       }
     }
     return { outcome: 'exhausted' };

@@ -40,6 +40,7 @@ describe('pollTransaction', () => {
     expect(api.getTransaction).toHaveBeenCalledTimes(3);
     const { checkout } = store.getState();
     expect(checkout.transaction?.status).toBe('APPROVED');
+    expect(checkout.result).toEqual(approvedTransactionFixture);
     expect(checkout.step).toBe('result');
     expect(checkout.idempotencyKey).toBeNull();
     expect(checkout.polling.exhausted).toBe(false);

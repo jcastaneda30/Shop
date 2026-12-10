@@ -3,7 +3,7 @@ import type { AsyncStatus, SerializableError } from '@/lib/asyncState';
 import type { CustomerDraft, ShippingAddressDraft } from '@/lib/formValidation';
 import { classifyPaymentError } from '@/lib/paymentErrors';
 import { isFinalStatus } from '@/lib/transactionStatus';
-import type { CheckoutConfig, CustomerInput, Quote, TransactionStatus } from '@/services/apiTypes';
+import type { CheckoutConfig, CustomerInput, Quote, Transaction, TransactionStatus } from '@/services/apiTypes';
 import { fetchCheckoutConfig, fetchQuote, payTransaction, pollTransaction, registerCustomer, tokenizeCard } from './checkoutThunks';
 import { pollAttempted } from './pollActions';
 
@@ -32,6 +32,8 @@ export type CheckoutState = {
   customer: CustomerDraft | null;
   shippingAddress: ShippingAddressDraft | null;
   transaction: TransactionSnapshot | null;
+  // The full final transaction, for the result screen. Not persisted: after a refresh it is fetched again.
+  result: Transaction | null;
   idempotencyKey: string | null;
   // Not persisted from here on.
   registration: { status: AsyncStatus; error: SerializableError | null };
@@ -83,6 +85,7 @@ export const initialCheckoutState: CheckoutState = {
   customer: null,
   shippingAddress: null,
   transaction: null,
+  result: null,
   idempotencyKey: null,
   registration: { status: 'idle', error: null },
   registeredCustomer: null,
@@ -103,6 +106,10 @@ const checkoutSlice = createSlice({
       state.step = 'form';
       state.productId = action.payload.productId;
       state.quantity = action.payload.quantity;
+      // A new purchase starts clean: any earlier outcome and its key are dropped.
+      state.transaction = null;
+      state.result = null;
+      state.quote = idleQuote;
       // A new purchase gets a new Idempotency-Key.
       state.idempotencyKey = null;
       state.payment = { status: 'idle', error: null };
@@ -139,6 +146,18 @@ const checkoutSlice = createSlice({
         customer: state.customer,
         shippingAddress: state.shippingAddress,
       };
+    },
+    // Back to the product page after the result: the completed purchase is dropped, but the
+    // customer and delivery data are kept for the next one.
+    finishCheckout(state) {
+      state.step = 'idle';
+      state.transaction = null;
+      state.result = null;
+      state.idempotencyKey = null;
+      state.quote = idleQuote;
+      state.payment = { status: 'idle', error: null };
+      state.acceptedTerms = noTermsAccepted;
+      state.polling = { attempts: 0, exhausted: false, requestId: null };
     },
   },
   extraReducers: (builder) => {
@@ -195,7 +214,8 @@ const checkoutSlice = createSlice({
       })
       .addCase(payTransaction.fulfilled, (state, action) => {
         state.payment = { status: 'succeeded', error: null };
-        state.transaction = action.payload;
+        state.transaction = { id: action.payload.id, status: action.payload.status };
+        state.result = action.payload;
         if (isFinalStatus(action.payload.status)) {
           state.step = 'result';
           state.idempotencyKey = null;
@@ -227,7 +247,8 @@ const checkoutSlice = createSlice({
         if (state.polling.requestId !== action.meta.requestId) return;
         state.polling.requestId = null;
         if (action.payload.outcome === 'final') {
-          state.transaction = action.payload.transaction;
+          state.transaction = { id: action.payload.transaction.id, status: action.payload.transaction.status };
+          state.result = action.payload.transaction;
           state.step = 'result';
           state.idempotencyKey = null;
         } else if (action.payload.outcome === 'exhausted') {
@@ -257,6 +278,6 @@ const checkoutSlice = createSlice({
   },
 });
 
-export const { startCheckout, goToStep, termAccepted, idempotencyKeyCreated, saveCustomer, saveShippingAddress, customerRegistered, resetCheckout } =
+export const { startCheckout, goToStep, termAccepted, idempotencyKeyCreated, saveCustomer, saveShippingAddress, customerRegistered, resetCheckout, finishCheckout } =
   checkoutSlice.actions;
 export const checkoutReducer = checkoutSlice.reducer;

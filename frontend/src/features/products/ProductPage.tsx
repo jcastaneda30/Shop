@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { useAppDispatch } from '@/app/hooks';
+import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CheckoutModal } from '@/features/checkout/CheckoutModal';
 import { SummaryBackdrop } from '@/features/checkout/SummaryBackdrop';
+import { TransactionResult } from '@/features/checkout/TransactionResult';
 import { startCheckout } from '@/features/checkout/checkoutSlice';
 import { formatMoney } from '@/lib/formatMoney';
 import { ProductGallery } from './ProductGallery';
@@ -34,6 +35,13 @@ export function ProductPage() {
   const dispatch = useAppDispatch();
   const { status, product, error, retry } = useProductDetails(productId);
   const [quantity, setQuantity] = useState(1);
+  const step = useAppSelector((state) => state.checkout.step);
+  const result = useAppSelector((state) => state.checkout.result);
+
+  // During the result screen the product info gives way to the outcome of the purchase.
+  if (step === 'result' && result) {
+    return <TransactionResult />;
+  }
 
   if (status === 'failed' && error && NOT_FOUND_CODES.includes(error.code)) {
     return (
