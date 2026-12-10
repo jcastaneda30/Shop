@@ -23,7 +23,7 @@
 
 ## Steps
 
-- [ ] **Step 1: Recovery on load**
+- [x] **Step 1: Recovery on load**
 
   `useCheckoutRecovery()` runs once on app start, after the persisted state has loaded:
 
@@ -35,7 +35,7 @@
   | `step` is `form` | Navigate to `/products/:productId` and reopen the modal with the customer and shipping data |
   | Anything else | Nothing |
 
-- [ ] **Step 2: Tests**
+- [x] **Step 2: Tests**
 
   Recreate the store from a `localStorage` snapshot to simulate a refresh:
   - A `PENDING` transaction resumes polling, and no `POST /transactions` is sent (assert the API mock).
