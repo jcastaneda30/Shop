@@ -13,6 +13,8 @@ describe('CheckoutController', () => {
   it('GET /checkout/config returns the config', async () => {
     const config = {
       publicKey: 'pub_test_1',
+      tokenizationKey:
+        '-----BEGIN PUBLIC KEY-----\nabc\n-----END PUBLIC KEY-----',
       currency: 'COP',
       baseFeeInCents: 1,
       deliveryFeeInCents: 2,

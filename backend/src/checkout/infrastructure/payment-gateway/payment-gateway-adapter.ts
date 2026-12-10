@@ -29,6 +29,8 @@ export class PaymentGatewayAdapter implements PaymentGateway {
     tokens: AcceptanceTokens;
     expiresAt: number;
   } | null = null;
+  private tokenizationKeyCache: { key: string; expiresAt: number } | null =
+    null;
 
   constructor(
     private readonly http: PaymentGatewayHttpClient,
@@ -56,6 +58,32 @@ export class PaymentGatewayAdapter implements PaymentGateway {
     }
     this.acceptanceCache = { tokens, expiresAt: nowMs + ACCEPTANCE_CACHE_MS };
     return ok(tokens);
+  }
+
+  async getTokenizationKey(): Promise<
+    Result<string, PaymentGatewayUnavailable>
+  > {
+    const nowMs = this.clock.now().getTime();
+    if (
+      this.tokenizationKeyCache &&
+      nowMs < this.tokenizationKeyCache.expiresAt
+    ) {
+      return ok(this.tokenizationKeyCache.key);
+    }
+    const response = await this.http.get(
+      '/tokens/keys/tokenization',
+      'public-bearer',
+    );
+    if (!response.ok || response.value.status !== 200) return err(UNAVAILABLE);
+    const key = PaymentGatewayMapper.toTokenizationKey(response.value.body);
+    if (!key) {
+      this.logger.warn(
+        'Unexpected tokenization key answer from the payment gateway',
+      );
+      return err(UNAVAILABLE);
+    }
+    this.tokenizationKeyCache = { key, expiresAt: nowMs + ACCEPTANCE_CACHE_MS };
+    return ok(key);
   }
 
   async createPayment(

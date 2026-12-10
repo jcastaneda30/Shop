@@ -5,6 +5,7 @@ import { PAYMENT_GATEWAY } from '../src/checkout/domain/ports/payment-gateway';
 import {
   ACCEPTANCE_TOKENS,
   FakePaymentGateway,
+  TOKENIZATION_KEY,
 } from './support/fake-payment-gateway';
 import { createTestApp } from './support/create-test-app';
 
@@ -29,6 +30,7 @@ describe('Checkout (e2e)', () => {
 
     expect(response.body).toEqual({
       publicKey: process.env.PAYMENT_GATEWAY_PUBLIC_KEY,
+      tokenizationKey: TOKENIZATION_KEY,
       currency: 'COP',
       baseFeeInCents: Number(process.env.BASE_FEE_IN_CENTS),
       deliveryFeeInCents: Number(process.env.DELIVERY_FEE_IN_CENTS),

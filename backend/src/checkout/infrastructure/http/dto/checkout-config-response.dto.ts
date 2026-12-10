@@ -12,6 +12,7 @@ export class AcceptanceResponseDto {
 
 export class CheckoutConfigResponseDto {
   publicKey: string;
+  tokenizationKey: string;
   currency: 'COP';
   baseFeeInCents: number;
   deliveryFeeInCents: number;
@@ -24,6 +25,7 @@ export class CheckoutConfigResponseDto {
     }: AcceptanceTokenResponseDto) => ({ acceptanceToken, permalink });
     return Object.assign(new CheckoutConfigResponseDto(), {
       publicKey: config.publicKey,
+      tokenizationKey: config.tokenizationKey,
       currency: config.currency,
       baseFeeInCents: config.baseFeeInCents,
       deliveryFeeInCents: config.deliveryFeeInCents,

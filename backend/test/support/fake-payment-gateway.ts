@@ -26,6 +26,9 @@ export const ACCEPTANCE_TOKENS: AcceptanceTokens = {
   },
 };
 
+export const TOKENIZATION_KEY =
+  '-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A\n-----END PUBLIC KEY-----';
+
 /** Scriptable stand-in for the payment gateway, used by specs and e2e tests. It never touches the network. */
 export class FakePaymentGateway implements PaymentGateway {
   acceptanceTokens: Result<AcceptanceTokens, PaymentGatewayUnavailable> =
@@ -37,6 +40,17 @@ export class FakePaymentGateway implements PaymentGateway {
 
   getAcceptanceTokens() {
     return Promise.resolve(this.acceptanceTokens);
+  }
+
+  tokenizationKey: Result<string, PaymentGatewayUnavailable> =
+    ok(TOKENIZATION_KEY);
+
+  failTokenizationKey(): void {
+    this.tokenizationKey = err(UNAVAILABLE);
+  }
+
+  getTokenizationKey() {
+    return Promise.resolve(this.tokenizationKey);
   }
 
   readonly createdPayments: PaymentRequest[] = [];

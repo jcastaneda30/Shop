@@ -1,5 +1,5 @@
 import type { FeePolicy } from '../../../products/domain/ports/fee-policy';
-import { map, type Result } from '../../../shared/domain/result';
+import { andThenAsync, map, type Result } from '../../../shared/domain/result';
 import type { PaymentGatewayUnavailable } from '../../domain/errors/payment-gateway-errors';
 import type {
   AcceptanceTokens,
@@ -8,6 +8,7 @@ import type {
 
 export type GetCheckoutConfigOutput = {
   publicKey: string;
+  tokenizationKey: string;
   currency: 'COP';
   baseFeeInCents: number;
   deliveryFeeInCents: number;
@@ -27,12 +28,17 @@ export class GetCheckoutConfigUseCase {
   async execute(): Promise<
     Result<GetCheckoutConfigOutput, GetCheckoutConfigError>
   > {
-    return map(await this.gateway.getAcceptanceTokens(), (acceptance) => ({
-      publicKey: this.publicKey,
-      currency: 'COP' as const,
-      baseFeeInCents: this.fees.baseFeeInCents,
-      deliveryFeeInCents: this.fees.deliveryFeeInCents,
-      acceptance,
-    }));
+    return andThenAsync(
+      await this.gateway.getAcceptanceTokens(),
+      async (acceptance) =>
+        map(await this.gateway.getTokenizationKey(), (tokenizationKey) => ({
+          publicKey: this.publicKey,
+          tokenizationKey,
+          currency: 'COP' as const,
+          baseFeeInCents: this.fees.baseFeeInCents,
+          deliveryFeeInCents: this.fees.deliveryFeeInCents,
+          acceptance,
+        })),
+    );
   }
 }

@@ -43,6 +43,8 @@ export interface PaymentGateway {
   getAcceptanceTokens(): Promise<
     Result<AcceptanceTokens, PaymentGatewayUnavailable>
   >;
+  /** The gateway's RSA public key, as a standard PEM, that the browser uses to encrypt the card payload. */
+  getTokenizationKey(): Promise<Result<string, PaymentGatewayUnavailable>>;
   createPayment(
     request: PaymentRequest,
   ): Promise<
