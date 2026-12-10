@@ -40,6 +40,7 @@ const {
   tokenization: _tokenization,
   quote: _quote,
   acceptedTerms: _acceptedTerms,
+  payment: _payment,
   cardReentryRequired: _cardReentryRequired,
   ...persistedCheckout
 } = fullCheckout;
