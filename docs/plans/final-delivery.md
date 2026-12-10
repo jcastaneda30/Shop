@@ -14,7 +14,7 @@
 - "Do NOT use the payment gateway company name anywhere in the repository."
 - "Show continuous progress: commits, feature branches and pull requests."
 
-**Branch:** `docs/final-delivery` · **Depends on:** [backend 14b](backend/14b-deploy-ecs.md) and [frontend 10](frontend/10-deploy-s3-cloudfront.md).
+**Branch:** `docs/final-delivery` · **Depends on:** [backend 14b](backend/14b-deploy-ecs.md) and [frontend 10b](frontend/10b-deploy.md).
 
 ## Steps
 

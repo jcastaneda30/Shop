@@ -14,7 +14,7 @@
 - Documentation: "Folder Architecture", "State management", "Test coverage results".
 - Bonus: "Fully responsive and working across browsers", "CSS skills", "Clean code".
 
-**Branch:** `chore/fe-quality-and-responsive` · **Depends on:** [08](08-final-status-and-recovery.md).
+**Branch:** `chore/fe-quality-and-responsive` · **Depends on:** [08b](08b-checkout-recovery.md).
 
 ## Contract
 
@@ -84,7 +84,7 @@ No change.
   - Running against the fixtures server.
   - **Folder structure.**
   - **Checkout flow:** the steps table.
-  - **State management:** the store tree, what is persisted and what never is (card data, token), and the recovery table from [08](08-final-status-and-recovery.md).
+  - **State management:** the store tree, what is persisted and what never is (card data, token), and the recovery table from [08b](08b-checkout-recovery.md).
   - **Card data security:** link to `docs/card-data-security.md`.
   - **Responsive and browsers:** the matrix.
   - **Performance:** Lighthouse scores.
