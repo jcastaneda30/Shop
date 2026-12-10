@@ -39,7 +39,7 @@ Build it from the Radix `Dialog` primitive already in the project, for the focus
 
 ## Steps
 
-- [ ] **Step 1: Backdrop component**
+- [x] **Step 1: Backdrop component**
 
   Props: `open`, `onClose`, `backLayer`, `title`, `children`, `footer`.
 
