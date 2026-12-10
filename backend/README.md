@@ -49,6 +49,16 @@ The queue consumer starts only when `PAYMENT_EVENTS_QUEUE_URL` is set. For each 
 
 Handled and invalid messages are deleted. A message that fails for another reason, such as the gateway not answering, stays in the queue and is retried. After 5 receives, SQS moves it to `payment-events-dlq`.
 
+## Stock release job
+
+Creating a transaction reserves its units. A job inside the backend runs every `STOCK_RELEASE_INTERVAL_MS` (default 1000 ms) and does two things:
+1. **Expires** `PENDING` transactions past `expires_at` (`TRANSACTION_TTL_MINUTES`, default 15) as `ERROR`. A transaction whose gateway call timed out may still have a payment at the gateway, so it gets one more TTL first, and is then logged as a warning.
+2. **Releases** the stock of every `DECLINED`, `VOIDED` or `ERROR` transaction.
+
+Each release is a conditional update on `stock_released_at`, so the units go back exactly once, even with several instances running the job. Runs never overlap, and a failed run is logged without stopping the next ones.
+
+Finalizing a failed payment does not touch the stock: the job returns it on its next run. So the product's stock can lag up to about one interval (a second) behind a failure.
+
 ## Scripts
 
 | Script | Description |

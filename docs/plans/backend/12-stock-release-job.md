@@ -24,7 +24,7 @@
    - If `payment_attempted_at` is null, the payment was never sent: finalize as `ERROR` with `statusMessage: 'EXPIRED'`, through `FinalizeTransactionUseCase`.
    - If `payment_attempted_at` is set, the gateway may have the payment (the call in [08](08-create-and-pay-transaction.md) timed out):
      - wait one more TTL;
-     - if the gateway can be searched by reference (check this in the sandbox), ask it first and finalize with its answer;
+     - if the gateway can be searched by reference (check this in the sandbox), ask it first and finalize with its answer. Not implemented: searching by reference is not confirmed, and the port has no such operation;
      - otherwise finalize as `ERROR` with `statusMessage: 'EXPIRED_UNCONFIRMED'`, and log a warning naming the transaction.
 2. **Release.** Find transactions with `status IN ('DECLINED','VOIDED','ERROR')` and `stock_released_at IS NULL`, at most 100 per run, using the partial index from [01b](01b-database-prisma.md). For each one, in one database transaction:
    - `updateMany({ where: { id, stockReleasedAt: null }, data: { stockReleasedAt: now } })`;
@@ -36,15 +36,15 @@ Runs never overlap. If a run is still going when the next tick comes, the tick i
 
 ## Files
 
-- Modify: `transaction-repository.ts` (add `findExpiredPending(now, limit)`, `findFailedWithUnreleasedStock(limit)`, `releaseStock(transactionId, now): Promise<boolean>`)
+- Modify: `transaction-repository.ts` (add `findExpiredPending({ now, attemptedBefore }, limit)`, `findFailedWithUnreleasedStock(limit)`, `releaseStock(transaction, now): Promise<boolean>`)
 - Create: `src/transactions/application/use-cases/release-stock-use-case.ts` and its spec
 - Create: `src/transactions/infrastructure/scheduling/stock-release-scheduler.ts` and its spec
 - Modify: `prisma-transaction-repository.ts` and its spec, `transactions.module.ts`
-- Modify: `test/transactions.e2e-spec.ts`
+- Create: `test/stock-release.e2e-spec.ts` (its own app, with a 200 ms interval; the other e2e tests set the interval to one hour so the job does not race their assertions)
 
 ## Steps
 
-- [ ] **Step 1: Failing use case tests**
+- [x] **Step 1: Failing use case tests**
 
   `ReleaseStockUseCase.execute(now)`, using in-memory fakes and a fake clock. It returns `{ expired, released }` counts.
   - A `PENDING` transaction past `expiresAt`, never attempted: becomes `ERROR`/`EXPIRED`, then its stock is released in the same run.
@@ -55,13 +55,13 @@ Runs never overlap. If a run is still going when the next tick comes, the tick i
   - `APPROVED`: never released.
   - `releaseStock` returning `false` (another task won): counted as not released, and no error.
 
-- [ ] **Step 2: Implement the use case**
+- [x] **Step 2: Implement the use case**
 
-- [ ] **Step 3: Prisma adapter**
+- [x] **Step 3: Prisma adapter**
 
   `releaseStock` is one `$transaction` with the conditional update and then the increment. Its spec covers `count` 0 (no increment) and 1 (increment).
 
-- [ ] **Step 4: Scheduler (driving adapter)**
+- [x] **Step 4: Scheduler (driving adapter)**
 
   `StockReleaseScheduler` implements `OnApplicationBootstrap` and `OnApplicationShutdown`:
   - It runs `setInterval(tick, config.stockReleaseIntervalMs)`.
@@ -77,14 +77,14 @@ Runs never overlap. If a run is still going when the next tick comes, the tick i
   - it logs and continues after an error;
   - it stops on shutdown.
 
-- [ ] **Step 5: E2E**
+- [x] **Step 5: E2E**
 
   With a short `STOCK_RELEASE_INTERVAL_MS` in the test env:
   - A `DECLINED` transaction: within 3 s the product's stock is back, and `stock_released_at` is set.
   - Run the release twice by hand: the stock is increased once.
-  - Two app instances against the same database: each failed transaction is released once. Optional; note in the PR if skipped.
+  - Two app instances against the same database: each failed transaction is released once. Covered instead by three manual runs racing the job in one app; the conditional update is the same.
 
-- [ ] **Step 6: Verify and commit**
+- [x] **Step 6: Verify and commit**
 
   Run: `npm run lint && npm run build && npm run test:cov && npm run test:e2e`.
 
@@ -101,6 +101,6 @@ Runs never overlap. If a run is still going when the next tick comes, the tick i
 
 ## Done when
 
-- [ ] `README.md` explains the job, its interval and why the stock can lag about a second behind a failure.
-- [ ] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] `README.md` explains the job, its interval and why the stock can lag about a second behind a failure.
+- [x] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
+- [x] The gateway's name does not appear in the repo.

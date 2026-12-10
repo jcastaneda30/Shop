@@ -33,6 +33,7 @@ import { FinalizeTransactionUseCase } from '../application/use-cases/finalize-tr
 import { GetTransactionUseCase } from '../application/use-cases/get-transaction-use-case';
 import { CreateAndPayTransactionUseCase } from '../application/use-cases/create-and-pay-transaction-use-case';
 import { HandlePaymentEventUseCase } from '../application/use-cases/handle-payment-event-use-case';
+import { ReleaseStockUseCase } from '../application/use-cases/release-stock-use-case';
 import {
   PAYMENT_EVENT_VERIFIER,
   type PaymentEventVerifier,
@@ -44,6 +45,7 @@ import {
 import { TransactionsController } from './http/transactions.controller';
 import { ChecksumPaymentEventVerifier } from './messaging/checksum-payment-event-verifier';
 import { SqsPaymentEventsConsumer } from './messaging/sqs-payment-events-consumer';
+import { StockReleaseScheduler } from './scheduling/stock-release-scheduler';
 import { PrismaTransactionRepository } from './persistence/prisma-transaction-repository';
 
 @Module({
@@ -147,6 +149,34 @@ import { PrismaTransactionRepository } from './persistence/prisma-transaction-re
           handle,
         ),
       inject: [APP_CONFIG, HandlePaymentEventUseCase],
+    },
+    {
+      provide: ReleaseStockUseCase,
+      useFactory: (
+        transactions: TransactionRepository,
+        finalize: FinalizeTransactionUseCase,
+        config: AppConfig,
+      ) =>
+        new ReleaseStockUseCase(
+          transactions,
+          finalize,
+          config.transactionTtlMinutes,
+        ),
+      inject: [TRANSACTION_REPOSITORY, FinalizeTransactionUseCase, APP_CONFIG],
+    },
+    {
+      provide: StockReleaseScheduler,
+      useFactory: (
+        releaseStock: ReleaseStockUseCase,
+        clock: Clock,
+        config: AppConfig,
+      ) =>
+        new StockReleaseScheduler(
+          releaseStock,
+          clock,
+          config.stockReleaseIntervalMs,
+        ),
+      inject: [ReleaseStockUseCase, CLOCK, APP_CONFIG],
     },
   ],
   exports: [TRANSACTION_REPOSITORY, FinalizeTransactionUseCase],
