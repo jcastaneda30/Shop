@@ -35,7 +35,7 @@ The card is validated in the browser (Luhn, brand with its logo, expiry, CVC, ho
 
 ## Steps
 
-- [ ] **Step 1: Card validation**
+- [x] **Step 1: Card validation**
 
   Tests first, using only well-known fake numbers.
   - `detectBrand(number)`:
@@ -49,18 +49,18 @@ The card is validated in the browser (Luhn, brand with its logo, expiry, CVC, ho
   - `validateCard(fields, today)` returns a field-to-message map.
   - An `unknown` brand is rejected with "Only VISA and MasterCard are accepted".
 
-- [ ] **Step 2: Customer and shipping validation**
+- [x] **Step 2: Customer and shipping validation**
 
   The same rules as the contract DTOs: name 3–120 chars, email, phone `^\+?\d{7,19}$`, address line 5–200, city and region 2–100, optional 6-digit postal code, country `CO`. Test each rule.
 
-- [ ] **Step 3: Modal layout**
+- [x] **Step 3: Modal layout**
 
   - A shadcn `Dialog`, opened when `checkout.step === 'form'`.
   - The content scrolls inside the dialog. At 375 × 667 it takes the full screen, with the header and the submit button always visible.
   - Three sections with headings.
   - Closing the modal sets `step: 'idle'` and keeps the customer and shipping data.
 
-- [ ] **Step 4: Card fields**
+- [x] **Step 4: Card fields**
 
   - Local `useState` only.
   - The number is formatted in groups of 4 while typing, and the brand logo (SVG, `aria-hidden`, with the brand name as visible text) shows next to it.
@@ -71,13 +71,13 @@ The card is validated in the browser (Luhn, brand with its logo, expiry, CVC, ho
     - holder: `autocomplete="cc-name"`.
   - Errors show on blur and on submit, linked with `aria-describedby`.
 
-- [ ] **Step 5: Customer and shipping fields**
+- [x] **Step 5: Customer and shipping fields**
 
   - Controlled by Redux: each change dispatches `saveCustomer` or `saveShippingAddress`, which are persisted, so a refresh refills them.
   - "Same as customer" copies the name and phone into the recipient fields.
   - Inputs use `autocomplete` (`name`, `email`, `tel`, `address-line1`, `address-level2`, `address-level1`, `postal-code`).
 
-- [ ] **Step 6: Submit**
+- [x] **Step 6: Submit**
 
   1. Validate everything. On errors, focus the first invalid field and stop.
   2. `registerCustomer` thunk: `POST /customers`, then store `customerId`.
@@ -88,7 +88,7 @@ The card is validated in the browser (Luhn, brand with its logo, expiry, CVC, ho
 
   The submit button is disabled while the request runs.
 
-- [ ] **Step 7: Tests**
+- [x] **Step 7: Tests**
 
   - The modal opens on "Pay with credit card" and closes keeping the data.
   - Every invalid field shows its message.
@@ -97,7 +97,7 @@ The card is validated in the browser (Luhn, brand with its logo, expiry, CVC, ho
   - The card inputs are empty after submit.
   - Data typed in the customer section is still there after re-creating the store from `localStorage` (refresh).
 
-- [ ] **Step 8: Verify and commit**
+- [x] **Step 8: Verify and commit**
 
   Run: `npm run lint && npm run typecheck && npm run build && npm run test:cov`. Check the modal at 375 × 667: no cut-off fields, the keyboard does not hide the focused field, and the internal scroll works.
 

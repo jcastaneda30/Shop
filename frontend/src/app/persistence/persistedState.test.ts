@@ -11,6 +11,7 @@ import {
 } from './persistedState';
 
 const fullCheckout: CheckoutState = {
+  ...initialCheckoutState,
   step: 'paying',
   productId: '6f1c1f9e-6f5e-4a51-9a59-3d2b6a3c1e11',
   quantity: 2,
@@ -30,6 +31,9 @@ const fullCheckout: CheckoutState = {
   idempotencyKey: '3b241101-e2bb-4255-8caf-4136c566a962',
 };
 
+// Everything in the checkout slice except the request state, which is never persisted.
+const { registration: _registration, ...persistedCheckout } = fullCheckout;
+
 function rootStateWith(checkout: CheckoutState): RootState {
   return { checkout, products: initialProductsState };
 }
@@ -44,7 +48,7 @@ function memoryStorage(initial: Record<string, string> = {}) {
   };
 }
 
-function storedValue(checkout: unknown, version: unknown = 1) {
+function storedValue(checkout: unknown = persistedCheckout, version: unknown = 1) {
   return { [PERSISTED_STATE_KEY]: JSON.stringify({ version, checkout }) };
 }
 
@@ -64,7 +68,7 @@ describe('selectPersistedState', () => {
   it('returns only the whitelisted checkout fields with the version', () => {
     const stateWithExtraField = rootStateWith({ ...fullCheckout, ...{ notWhitelisted: 'x' } });
 
-    expect(selectPersistedState(stateWithExtraField)).toEqual({ version: 1, checkout: fullCheckout });
+    expect(selectPersistedState(stateWithExtraField)).toEqual({ version: 1, checkout: persistedCheckout });
   });
 
   it('never persists a key that looks like card data or a token', () => {
@@ -79,7 +83,7 @@ describe('selectPersistedState', () => {
 
 describe('loadPersistedState', () => {
   it('restores a valid stored checkout', () => {
-    const storage = memoryStorage(storedValue(fullCheckout));
+    const storage = memoryStorage(storedValue(persistedCheckout));
 
     expect(loadPersistedState(storage)).toEqual({ checkout: fullCheckout });
   });
@@ -93,23 +97,23 @@ describe('loadPersistedState', () => {
   it.each([
     ['nothing is stored', {}],
     ['the value is not json', { [PERSISTED_STATE_KEY]: '{broken' }],
-    ['the version is different', storedValue(fullCheckout, 2)],
+    ['the version is different', storedValue(persistedCheckout, 2)],
     ['the value is not an object', { [PERSISTED_STATE_KEY]: '"text"' }],
     ['the checkout is missing', { [PERSISTED_STATE_KEY]: JSON.stringify({ version: 1 }) }],
-    ['the step is unknown', storedValue({ ...fullCheckout, step: 'shipping' })],
-    ['the quantity is not a positive integer', storedValue({ ...fullCheckout, quantity: 0 })],
-    ['the product id is a number', storedValue({ ...fullCheckout, productId: 7 })],
-    ['the customer is broken', storedValue({ ...fullCheckout, customer: { fullName: 'Jane' } })],
+    ['the step is unknown', storedValue({ ...persistedCheckout, step: 'shipping' })],
+    ['the quantity is not a positive integer', storedValue({ ...persistedCheckout, quantity: 0 })],
+    ['the product id is a number', storedValue({ ...persistedCheckout, productId: 7 })],
+    ['the customer is broken', storedValue({ ...persistedCheckout, customer: { fullName: 'Jane' } })],
     [
       'the shipping country is not CO',
-      storedValue({ ...fullCheckout, shippingAddress: { ...fullCheckout.shippingAddress, country: 'US' } }),
+      storedValue({ ...persistedCheckout, shippingAddress: { ...fullCheckout.shippingAddress, country: 'US' } }),
     ],
     [
       'the transaction status is unknown',
-      storedValue({ ...fullCheckout, transaction: { id: 'x', status: 'PAID' } }),
+      storedValue({ ...persistedCheckout, transaction: { id: 'x', status: 'PAID' } }),
     ],
-    ['the idempotency key is a number', storedValue({ ...fullCheckout, idempotencyKey: 1 })],
-    ['a field is missing', storedValue({ ...fullCheckout, customerId: undefined })],
+    ['the idempotency key is a number', storedValue({ ...persistedCheckout, idempotencyKey: 1 })],
+    ['a field is missing', storedValue({ ...persistedCheckout, customerId: undefined })],
   ])('returns undefined when %s', (_label, stored) => {
     expect(loadPersistedState(memoryStorage(stored))).toBeUndefined();
   });
@@ -133,7 +137,7 @@ describe('savePersistedState', () => {
 
     expect(storage.setItem).toHaveBeenCalledWith(
       PERSISTED_STATE_KEY,
-      JSON.stringify({ version: 1, checkout: fullCheckout }),
+      JSON.stringify({ version: 1, checkout: persistedCheckout }),
     );
   });
 

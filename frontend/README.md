@@ -75,11 +75,12 @@ src/
   app/                 store, typed hooks, root providers, router and layout
     persistence/       whitelist persisted to localStorage, validated on load
   features/
-    checkout/          checkout slice (and, later, thunks and components)
+    checkout/          checkout slice, thunks, modal, form hook and field groups
     products/          product list and product page
   components/ui/       shadcn/ui components
   services/            API client, API types, response guards and contract fixtures
-  lib/                 shared helpers (cn)
+  components/          shared presentational components (FormField, CardBrandLogo)
+  lib/                 shared helpers (cn, money, card and form validation)
   App.tsx              store provider and router
   main.tsx             entry point: creates the API client, the store and the router
   index.css            Tailwind and theme tokens
@@ -103,11 +104,12 @@ checkout
                      city, region, postalCode, country } as typed in the form
   transaction      { id, status } of the current payment
   idempotencyKey   Idempotency-Key of the current payment
+  registration     { status, error } of POST /customers (not persisted)
 ```
 
 ### What is persisted
 
-The whole `checkout` slice shown above is written to `localStorage['shop:v1']` as `{ version: 1, checkout }`, at most every 500 ms. Fields are copied one by one from a whitelist, so a field added later is not persisted unless it is added to the whitelist on purpose.
+The `checkout` slice shown above, except `registration`, is written to `localStorage['shop:v1']` as `{ version: 1, checkout }`, at most every 500 ms. Fields are copied one by one from a whitelist, so a field added later is not persisted unless it is added to the whitelist on purpose.
 
 | Data | Persisted | Why |
 |---|---|---|
