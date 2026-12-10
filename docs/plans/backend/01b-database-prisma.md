@@ -45,13 +45,13 @@ These change [../../../backend/docs/database/](../../../backend/docs/database/RE
 
 ## Steps
 
-- [ ] **Step 1: Install Prisma**
+- [x] **Step 1: Install Prisma**
 
   Run: `npm i -D prisma && npm i @prisma/client`. Follow the current Prisma guide for NestJS on a CommonJS project. If the installed major needs a driver adapter, also install `@prisma/adapter-pg` and `pg`.
 
   Add `DATABASE_URL` to `.env.example`.
 
-- [ ] **Step 2: Write the schema**
+- [x] **Step 2: Write the schema**
 
   `prisma/schema.prisma` with:
   - Models `Customer`, `Product`, `ProductImage`, `Transaction` and `Delivery`.
@@ -61,12 +61,12 @@ These change [../../../backend/docs/database/](../../../backend/docs/database/RE
 
   Every column, unique constraint and index listed in [Data model changes](#data-model-changes) and in the current `schema.dbml`. Prisma cannot declare the partial index, so it is added by hand to the generated migration SQL.
 
-- [ ] **Step 3: Create the first migration**
+- [x] **Step 3: Create the first migration**
 
   Run: `npx prisma migrate dev --name init`. Then add the partial index in a second migration made with `npx prisma migrate dev --create-only --name add_stock_release_index`, writing its SQL by hand, and apply it with `npx prisma migrate dev`. Never edit a migration that was already applied.
   Expected: both migrations apply cleanly, and `\d transaction` in `psql` shows the indexes.
 
-- [ ] **Step 4: Failing test for the config**
+- [x] **Step 4: Failing test for the config**
 
   `app-config.spec.ts`:
   - `loadAppConfig(env)` returns a typed object when every variable is present.
@@ -84,17 +84,17 @@ These change [../../../backend/docs/database/](../../../backend/docs/database/RE
 
   Run: `npm test -- app-config`. Expected: FAIL, module not found.
 
-- [ ] **Step 5: Implement the config module**
+- [x] **Step 5: Implement the config module**
 
   A pure `loadAppConfig(env: Record<string, string | undefined>)` function, plus a global `ConfigModule` that provides it under the `APP_CONFIG` token. Domain and application code never read `process.env`.
 
   Run the test again. Expected: PASS. Fill `.env.example` with placeholders for every variable (sandbox URL, `pub_test_...`, `prv_test_...`).
 
-- [ ] **Step 6: PrismaService**
+- [x] **Step 6: PrismaService**
 
   `PrismaService` extends the generated client and implements `OnModuleInit` (`$connect`) and `OnModuleDestroy` (`$disconnect`). `PrismaModule` is global. The spec checks that connect and disconnect are called.
 
-- [ ] **Step 7: Seed**
+- [x] **Step 7: Seed**
 
   `prisma/seed-data.ts` defines 20 dummy products with fixed UUIDs, so the pagination of 15 has two pages. Each product has:
   - a name, a description, a price in cents (COP) and a stock between 0 and 25 (at least one product with 0 stock and one with 1),
@@ -106,11 +106,11 @@ These change [../../../backend/docs/database/](../../../backend/docs/database/RE
 
   The image files are added to the repo in `backend/prisma/seed-images/`: WebP, about 800 × 800, under 100 KB, free to use. They are uploaded to the bucket by `npm run seed:images`, a small script using `@aws-sdk/client-s3` that works against LocalStack locally and against the real bucket in [14](14b-deploy-ecs.md).
 
-- [ ] **Step 8: Update the data model docs**
+- [x] **Step 8: Update the data model docs**
 
   Update `schema.dbml`, the Mermaid diagram, the tables and the business rules in `backend/docs/database/README.md` with every change in [Data model changes](#data-model-changes). Update `backend/README.md` (getting started, after the services from [01a](01a-docker-compose.md): `cp .env.example .env`, `npx prisma migrate dev`, `npx prisma db seed`, `npm run seed:images`).
 
-- [ ] **Step 9: Verify and commit**
+- [x] **Step 9: Verify and commit**
 
   Run: `npm run lint && npm run build && npm run test:cov`. Expected: all PASS, coverage ≥ 80 %.
 
@@ -127,8 +127,8 @@ These change [../../../backend/docs/database/](../../../backend/docs/database/RE
 
 ## Done when
 
-- [ ] With the services from [01a](01a-docker-compose.md) running, `npx prisma migrate dev` and `npx prisma db seed` work from a clean clone.
-- [ ] The schema matches `schema.dbml` and the README of the data model.
-- [ ] `.env.example` lists every variable with placeholders; `.env` is not committed.
-- [ ] `npm run lint`, `npm run build` and `npm run test:cov` pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] With the services from [01a](01a-docker-compose.md) running, `npx prisma migrate dev` and `npx prisma db seed` work from a clean clone.
+- [x] The schema matches `schema.dbml` and the README of the data model.
+- [x] `.env.example` lists every variable with placeholders; `.env` is not committed.
+- [x] `npm run lint`, `npm run build` and `npm run test:cov` pass.
+- [x] The gateway's name does not appear in the repo.
