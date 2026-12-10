@@ -38,6 +38,11 @@ The events page of the gateway's docs has not been read yet. Before step 3:
 1. Read it.
 2. Write here the exact event body for `transaction.updated`, the checksum algorithm and the header name.
 
+The docs page could not be read from this environment, so the code follows the expected shape below. Check it against the docs, and against a real sandbox event, before enabling the events URL:
+- event type `transaction.updated`;
+- checksum in the body at `signature.checksum`, not in a header;
+- the `reference` must be in the event, and the gateway's own answer for the payment must carry the same reference.
+
 What is expected:
 - The body has `event`, `data.transaction` (`id`, `reference`, `status`), `signature.properties` (a list of paths inside `data`), `signature.checksum` and `timestamp`.
 - `checksum` = SHA-256 of the values at `signature.properties`, concatenated in order, then `timestamp`, then the events secret.
@@ -53,7 +58,7 @@ What is expected:
 
 ## Steps
 
-- [ ] **Step 1: Verifier**
+- [x] **Step 1: Verifier**
 
   Tests first. Use an event built in the test with a known secret:
   - a valid checksum returns `ok(PaymentEvent)` with `externalPaymentId`, `reference` and `status`;
@@ -61,7 +66,7 @@ What is expected:
 
   Compare checksums with `crypto.timingSafeEqual`.
 
-- [ ] **Step 2: Failing use case tests**
+- [x] **Step 2: Failing use case tests**
 
   `HandlePaymentEventUseCase.execute(rawEvent)`:
   - Invalid event: `err(INVALID_PAYMENT_EVENT)`, and nothing else happens.
@@ -73,9 +78,9 @@ What is expected:
   - The transaction has no `externalPaymentId` yet (the gateway timed out in [08](08-create-and-pay-transaction.md)): store the ID from the event first, then continue.
   - **The transaction is already `ERROR` (expired) but the gateway says `APPROVED`:** log an error naming the transaction, and leave it for manual review. This should be rare thanks to `payment_attempted_at` in [12](12-stock-release-job.md).
 
-- [ ] **Step 3: Implement the use case**
+- [x] **Step 3: Implement the use case**
 
-- [ ] **Step 4: SQS consumer (driving adapter)**
+- [x] **Step 4: SQS consumer (driving adapter)**
 
   `SqsPaymentEventsConsumer` implements `OnApplicationBootstrap` and `OnApplicationShutdown`. Its loop:
   1. `ReceiveMessage` with `WaitTimeSeconds: 20` (long polling), `MaxNumberOfMessages: 10`, `VisibilityTimeout: 30`.
@@ -89,7 +94,7 @@ What is expected:
 
   Specs mock the SQS client: delete on success, no delete on a retryable error, delete on an invalid event, backoff on an SQS error, stop on shutdown.
 
-- [ ] **Step 5: E2E with LocalStack**
+- [x] **Step 5: E2E with LocalStack**
 
   Start the app against LocalStack and the test database. Create a transaction through the fake gateway, and script it to answer `APPROVED`. Send a signed event to the queue. Then wait until it is processed, polling the database for up to 10 s, and check:
   - the transaction is `APPROVED`;
@@ -98,7 +103,7 @@ What is expected:
 
   Send the same event again: still one delivery.
 
-- [ ] **Step 6: Verify and commit**
+- [x] **Step 6: Verify and commit**
 
   Run: `npm run lint && npm run build && npm run test:cov && npm run test:e2e`.
 
@@ -115,6 +120,6 @@ What is expected:
 
 ## Done when
 
-- [ ] The events secret is read only from config and never logged.
-- [ ] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] The events secret is read only from config and never logged.
+- [x] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
+- [x] The gateway's name does not appear in the repo.

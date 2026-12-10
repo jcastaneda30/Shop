@@ -36,6 +36,19 @@ The app refuses to start when an env var is missing or invalid, and lists every 
 
 The API listens on `PORT` (default `3000`). `GET /health` returns `{ "status": "ok" }`.
 
+## Payment events
+
+The final status of a payment reaches the backend in two ways:
+- the frontend polls `GET /transactions/:id`, which syncs with the gateway on read;
+- the gateway's events, read from the `payment-events` SQS queue.
+
+The queue consumer starts only when `PAYMENT_EVENTS_QUEUE_URL` is set. For each message it:
+1. checks the event's checksum with `PAYMENT_GATEWAY_EVENTS_SECRET`;
+2. asks the gateway for the real status;
+3. finalizes the transaction.
+
+Handled and invalid messages are deleted. A message that fails for another reason, such as the gateway not answering, stays in the queue and is retried. After 5 receives, SQS moves it to `payment-events-dlq`.
+
 ## Scripts
 
 | Script | Description |
@@ -46,7 +59,7 @@ The API listens on `PORT` (default `3000`). `GET /health` returns `{ "status": "
 | `npm run lint` | ESLint + Prettier |
 | `npm test` | Unit tests (`src/**/*.spec.ts`) |
 | `npm run test:cov` | Unit tests with coverage; fails below 80 % (lines, branches, functions, statements) |
-| `npm run test:e2e` | End-to-end tests (`test/**/*.e2e-spec.ts`) against the `shop_test` database (`TEST_DATABASE_URL`), migrated and seeded before the run |
+| `npm run test:e2e` | End-to-end tests (`test/**/*.e2e-spec.ts`) against the `shop_test` database (`TEST_DATABASE_URL`), migrated and seeded before the run. The payment events test needs LocalStack |
 
 > NestJS 12 ships as ES modules only, while this project compiles to CommonJS. Node loads them through `require(esm)`, and Jest does the same only when Node runs with `--experimental-vm-modules`, so the test scripts start Jest through `node` with that flag. Use the npm scripts instead of calling `jest` directly.
 
