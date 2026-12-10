@@ -98,7 +98,7 @@ export const tokenizeCard = createAppAsyncThunk<TokenizedCard, CardFields>(
       config = loaded.payload;
     }
     try {
-      const result = await extra.paymentGateway.tokenizeCard(card, config.publicKey);
+      const result = await extra.paymentGateway.tokenizeCard(card, config.publicKey, config.tokenizationKey);
       if (!result.ok) return rejectWithValue(TOKENIZATION_FAILED);
       // The token goes to the in-memory vault only.
       extra.cardTokenVault.set(result.data.token);

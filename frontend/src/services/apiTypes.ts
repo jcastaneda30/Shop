@@ -53,6 +53,7 @@ export type AcceptanceDocument = {
 
 export type CheckoutConfig = {
   publicKey: string;
+  tokenizationKey: string;
   currency: 'COP';
   baseFeeInCents: number;
   deliveryFeeInCents: number;

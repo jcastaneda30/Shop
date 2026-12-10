@@ -6,9 +6,10 @@ import {
   pendingTransactionFixture,
   productIdFixture,
 } from '@/services/fixtures';
+import { POLL_INTERVAL_MS } from './checkoutConstants';
 import { createTestStore, fail, ok } from '@/test/fakeApi';
 import { emptyShippingAddress, goToStep, initialCheckoutState, resetCheckout, startCheckout, type CheckoutState } from './checkoutSlice';
-import { payTransaction } from './checkoutThunks';
+import { payTransaction, pollTransaction, stopPolling } from './checkoutThunks';
 
 const readyState: CheckoutState = {
   ...initialCheckoutState,
@@ -189,6 +190,57 @@ describe('payTransaction error classes', () => {
 
     expect(store.getState().checkout.idempotencyKey).toBe('key-1');
     expect(vault.get()).toBeNull();
+  });
+});
+
+describe('a reused key that names the existing transaction', () => {
+  const reused = () =>
+    fail<never>({ code: 'IDEMPOTENCY_KEY_REUSED', status: 409, details: { transactionId: pendingTransactionFixture.id } });
+
+  afterEach(() => {
+    stopPolling();
+    jest.useRealTimers();
+  });
+
+  it('follows that transaction: paying, key kept, token cleared, payment idle', async () => {
+    const { store, api, vault } = setup();
+    api.createTransaction.mockResolvedValue(reused());
+
+    await store.dispatch(payTransaction());
+
+    const { checkout } = store.getState();
+    expect(checkout.transaction).toEqual({ id: pendingTransactionFixture.id, status: 'PENDING' });
+    expect(checkout.step).toBe('paying');
+    expect(checkout.payment).toEqual({ status: 'idle', error: null });
+    expect(checkout.idempotencyKey).toBe('key-1');
+    expect(vault.get()).toBeNull();
+  });
+
+  it('polls it to the result without a second POST', async () => {
+    jest.useFakeTimers();
+    const { store, api } = setup();
+    api.createTransaction.mockResolvedValue(reused());
+    api.getTransaction.mockResolvedValue(ok(approvedTransactionFixture));
+
+    await store.dispatch(payTransaction());
+    const done = store.dispatch(pollTransaction(pendingTransactionFixture.id));
+    await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    await done;
+
+    expect(store.getState().checkout.step).toBe('result');
+    expect(api.createTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('still blocks the payment when the answer has no transaction id', async () => {
+    const { store, api } = setup();
+    api.createTransaction.mockResolvedValue(fail({ code: 'IDEMPOTENCY_KEY_REUSED', status: 409, details: { transactionId: 5 } }));
+
+    await store.dispatch(payTransaction());
+
+    const { checkout } = store.getState();
+    expect(checkout.step).toBe('summary');
+    expect(checkout.transaction).toBeNull();
+    expect(checkout.payment.status).toBe('failed');
   });
 });
 

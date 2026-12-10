@@ -188,7 +188,7 @@ describe('tokenizeCard', () => {
     const result = await store.dispatch(tokenizeCard(card));
 
     expect(result.meta.requestStatus).toBe('fulfilled');
-    expect(gateway.tokenizeCard).toHaveBeenCalledWith(card, checkoutConfigFixture.publicKey);
+    expect(gateway.tokenizeCard).toHaveBeenCalledWith(card, checkoutConfigFixture.publicKey, checkoutConfigFixture.tokenizationKey);
     expect(api.getCheckoutConfig).toHaveBeenCalledTimes(1);
     expect(vault.get()).toBe('tok_secret_1');
     const { checkout } = store.getState();
@@ -219,7 +219,7 @@ describe('tokenizeCard', () => {
     await store.dispatch(tokenizeCard(card));
 
     expect(api.getCheckoutConfig).toHaveBeenCalledTimes(1);
-    expect(gateway.tokenizeCard).toHaveBeenCalledWith(card, checkoutConfigFixture.publicKey);
+    expect(gateway.tokenizeCard).toHaveBeenCalledWith(card, checkoutConfigFixture.publicKey, checkoutConfigFixture.tokenizationKey);
   });
 
   it('fails without a gateway call when the config cannot be loaded', async () => {

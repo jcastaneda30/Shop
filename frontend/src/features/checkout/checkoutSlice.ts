@@ -233,6 +233,14 @@ const checkoutSlice = createSlice({
           state.cardReentryRequired = true;
           return;
         }
+        // The key already belongs to a transaction: follow it (the progress view polls it) instead of paying again.
+        const existingId = error.code === 'IDEMPOTENCY_KEY_REUSED' ? error.details?.transactionId : undefined;
+        if (typeof existingId === 'string') {
+          state.payment = { status: 'idle', error: null };
+          state.transaction = { id: existingId, status: 'PENDING' };
+          state.step = 'paying';
+          return;
+        }
         state.payment = { status: 'failed', error };
         // Only an answer that stored nothing ends the attempt; otherwise the retry reuses the key.
         if (classifyPaymentError(error.code) === 'settled') state.idempotencyKey = null;

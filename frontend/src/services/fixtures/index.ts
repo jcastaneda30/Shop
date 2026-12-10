@@ -78,6 +78,7 @@ export const quoteFixture: Quote = {
 
 export const checkoutConfigFixture: CheckoutConfig = {
   publicKey: 'pub_test_xxxxxxxx',
+  tokenizationKey: '-----BEGIN PUBLIC KEY-----\nMIIBIjANBg\n-----END PUBLIC KEY-----',
   currency: 'COP',
   baseFeeInCents: 300000,
   deliveryFeeInCents: 1000000,
