@@ -41,7 +41,7 @@ Read from the gateway's docs. Check them in the sandbox before relying on them.
 
 ## Steps
 
-- [ ] **Step 1: Port**
+- [x] **Step 1: Port**
 
   ```ts
   export type AcceptanceTokens = {
@@ -54,7 +54,7 @@ Read from the gateway's docs. Check them in the sandbox before relying on them.
   }
   ```
 
-- [ ] **Step 2: Failing use case test**
+- [x] **Step 2: Failing use case test**
 
   With `FakePaymentGateway`:
   - Success returns `publicKey`, `currency: 'COP'`, the fees from `FeePolicy` and both tokens.
@@ -62,9 +62,9 @@ Read from the gateway's docs. Check them in the sandbox before relying on them.
 
   The public key comes into the use case through its constructor, not from `process.env`.
 
-- [ ] **Step 3: Implement the use case**
+- [x] **Step 3: Implement the use case**
 
-- [ ] **Step 4: HTTP client and adapter**
+- [x] **Step 4: HTTP client and adapter**
 
   `PaymentGatewayHttpClient` wraps `fetch`:
   - base URL from config;
@@ -82,21 +82,21 @@ Read from the gateway's docs. Check them in the sandbox before relying on them.
 
   The adapter keeps the acceptance tokens in memory for 5 minutes, so every page view does not call the gateway. Spec the cache with a fake `Clock`.
 
-- [ ] **Step 5: Controller and module**
+- [x] **Step 5: Controller and module**
 
   `@Get('checkout/config')`. The controller spec covers 200 and 502.
 
-- [ ] **Step 6: E2E**
+- [x] **Step 6: E2E**
 
   Override the `PAYMENT_GATEWAY` provider with `FakePaymentGateway`, and check the response shape. E2E tests never call the real gateway.
 
-- [ ] **Step 7: Manual sandbox check**
+- [ ] **Step 7: Manual sandbox check** (pending: needs the real sandbox keys in `.env`)
 
   With real sandbox keys in `.env`, run `npm run start:dev` and `curl localhost:3000/checkout/config`. Expected: two tokens with PDF links.
 
   Write in the task's PR description what the sandbox actually returned. Do not paste keys.
 
-- [ ] **Step 8: Verify and commit**
+- [x] **Step 8: Verify and commit**
 
   Run: `npm run lint && npm run build && npm run test:cov && npm run test:e2e`.
 
@@ -111,7 +111,7 @@ Read from the gateway's docs. Check them in the sandbox before relying on them.
 
 ## Done when
 
-- [ ] The private key, integrity secret and events secret never appear in any response.
-- [ ] The adapter is the only file that knows the gateway's URLs and JSON shapes.
-- [ ] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] The private key, integrity secret and events secret never appear in any response.
+- [x] The adapter is the only file that knows the gateway's URLs and JSON shapes.
+- [x] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
+- [x] The gateway's name does not appear in the repo.
