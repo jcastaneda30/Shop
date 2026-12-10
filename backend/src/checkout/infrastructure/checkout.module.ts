@@ -30,6 +30,7 @@ import { PaymentGatewayHttpClient } from './payment-gateway/payment-gateway-http
         new PaymentGatewayAdapter(
           new PaymentGatewayHttpClient(config.paymentGateway),
           clock,
+          config.paymentGateway.integritySecret,
         ),
       inject: [APP_CONFIG, CLOCK],
     },

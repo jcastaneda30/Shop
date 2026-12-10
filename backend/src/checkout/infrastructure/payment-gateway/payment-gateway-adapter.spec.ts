@@ -40,9 +40,11 @@ describe('PaymentGatewayAdapter', () => {
   beforeEach(() => {
     fetchMock = jest.spyOn(global, 'fetch');
     now = new Date('2026-12-10T10:00:00Z');
-    adapter = new PaymentGatewayAdapter(new PaymentGatewayHttpClient(config), {
-      now: () => now,
-    });
+    adapter = new PaymentGatewayAdapter(
+      new PaymentGatewayHttpClient(config),
+      { now: () => now },
+      config.integritySecret,
+    );
     logged.length = 0;
     for (const level of ['log', 'warn', 'error'] as const) {
       jest
@@ -134,5 +136,100 @@ describe('PaymentGatewayAdapter', () => {
 
     expect(logged.length).toBeGreaterThan(0);
     expect(JSON.stringify(logged)).not.toMatch(/KEY|SECRET/);
+  });
+
+  describe('createPayment', () => {
+    const payment = {
+      reference: 'TX-20261210-AAAAAAAAAAAA',
+      amountInCents: 51300000,
+      currency: 'COP' as const,
+      customerEmail: 'jane@example.com',
+      cardToken: 'tok_test_CARD',
+      installments: 1,
+      acceptanceToken: 'acc-1',
+      personalDataAuthToken: 'acc-2',
+    };
+
+    it('sends the signed payment with the private key and returns the gateway ID', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(201, { data: { id: 'ext-1', status: 'PENDING' } }),
+      );
+
+      expect(await adapter.createPayment(payment)).toEqual({
+        ok: true,
+        value: { externalPaymentId: 'ext-1', status: 'PENDING' },
+      });
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://api-sandbox.test/v1/transactions');
+      expect(init.method).toBe('POST');
+      expect(init.headers).toMatchObject({
+        authorization: 'Bearer prv_test_SECRET',
+      });
+      expect(JSON.parse(init.body as string)).toEqual({
+        acceptance_token: 'acc-1',
+        accept_personal_auth: 'acc-2',
+        amount_in_cents: 51300000,
+        currency: 'COP',
+        customer_email: 'jane@example.com',
+        reference: 'TX-20261210-AAAAAAAAAAAA',
+        signature: expect.stringMatching(/^[0-9a-f]{64}$/) as string,
+        payment_method: {
+          type: 'CARD',
+          token: 'tok_test_CARD',
+          installments: 1,
+        },
+      });
+    });
+
+    it('returns PAYMENT_REJECTED with the reason on a 4xx', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(422, {
+          error: {
+            type: 'INPUT_VALIDATION_ERROR',
+            reason: 'The token was already used',
+          },
+        }),
+      );
+
+      expect(await adapter.createPayment(payment)).toEqual({
+        ok: false,
+        error: {
+          code: 'PAYMENT_REJECTED',
+          reason: 'The token was already used',
+        },
+      });
+    });
+
+    it.each([
+      ['a 5xx', () => fetchMock.mockResolvedValue(jsonResponse(503, {}))],
+      [
+        'a timeout',
+        () =>
+          fetchMock.mockRejectedValue(
+            new DOMException('timeout', 'TimeoutError'),
+          ),
+      ],
+      [
+        'an answer without an ID',
+        () => fetchMock.mockResolvedValue(jsonResponse(201, { data: {} })),
+      ],
+    ])('returns PAYMENT_GATEWAY_UNAVAILABLE on %s', async (_case, arrange) => {
+      arrange();
+
+      expect(await adapter.createPayment(payment)).toEqual({
+        ok: false,
+        error: { code: 'PAYMENT_GATEWAY_UNAVAILABLE' },
+      });
+    });
+
+    it('never logs the card token or the signature', async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(422, { error: { reason: 'bad' } }),
+      );
+
+      await adapter.createPayment(payment);
+
+      expect(JSON.stringify(logged)).not.toMatch(/CARD|SECRET|[0-9a-f]{64}/);
+    });
   });
 });
