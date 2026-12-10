@@ -1,11 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ProductListPage } from '@/features/products/ProductListPage';
 import { ProductPage } from '@/features/products/ProductPage';
 import { checkoutConfigFixture, productFixture, quoteFixture } from '@/services/fixtures';
 import { createTestStore, fail, ok } from '@/test/fakeApi';
 import { renderRoutes } from '@/test/render';
-import { initialCheckoutState } from './checkoutSlice';
+import { goToStep, initialCheckoutState } from './checkoutSlice';
 
 function renderSummary(options: { idempotencyKey?: string | null } = {}) {
   const created = createTestStore({
@@ -161,6 +161,24 @@ describe('SummaryBackdrop', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(store.getState().checkout.step).toBe('idle');
     expect(vault.get()).toBeNull();
+  });
+
+  it('does not show an old product-gone error when the summary opens again', async () => {
+    const { api, store, router } = renderSummary();
+    api.getQuote.mockResolvedValueOnce(fail({ code: 'PRODUCT_NOT_FOUND', status: 404 }));
+    await dialog();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    api.getQuote.mockResolvedValue(ok(quoteFixture));
+
+    await router.navigate(`/products/${productFixture.id}`);
+    act(() => {
+      store.dispatch(goToStep('summary'));
+    });
+
+    const summary = await dialog();
+    expect(await within(summary).findByText('$ 513.000')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/products/${productFixture.id}`);
+    expect(store.getState().checkout.step).toBe('summary');
   });
 
   it('shows a retry for other quote errors', async () => {

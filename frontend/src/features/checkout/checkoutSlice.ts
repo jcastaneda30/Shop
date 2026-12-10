@@ -16,6 +16,8 @@ export type TransactionSnapshot = {
 export type TermName = 'endUserPolicy' | 'personalDataAuth';
 export type AcceptedTerms = Record<TermName, boolean>;
 
+const idleQuote: CheckoutState['quote'] = { status: 'idle', data: null, error: null, requestId: null };
+
 const noTermsAccepted: AcceptedTerms = { endUserPolicy: false, personalDataAuth: false };
 
 export type CheckoutState = {
@@ -77,7 +79,7 @@ export const initialCheckoutState: CheckoutState = {
   registeredCustomer: null,
   config: { status: 'idle', data: null, error: null, requestId: null },
   tokenization: { status: 'idle', error: null, card: null },
-  quote: { status: 'idle', data: null, error: null, requestId: null },
+  quote: idleQuote,
   acceptedTerms: noTermsAccepted,
   cardReentryRequired: false,
 };
@@ -94,6 +96,8 @@ const checkoutSlice = createSlice({
     goToStep(state, action: PayloadAction<CheckoutStep>) {
       state.step = action.payload;
       state.acceptedTerms = noTermsAccepted;
+      // Leaving the summary drops its quote, so an old error or amount never shows on the next open.
+      if (action.payload !== 'summary') state.quote = idleQuote;
     },
     termAccepted(state, action: PayloadAction<{ term: TermName; accepted: boolean }>) {
       state.acceptedTerms[action.payload.term] = action.payload.accepted;
@@ -177,6 +181,7 @@ const checkoutSlice = createSlice({
       .addCase(tokenizeCard.fulfilled, (state, action) => {
         state.tokenization = { status: 'succeeded', error: null, card: action.payload };
         state.step = 'summary';
+        state.quote = idleQuote;
       })
       .addCase(tokenizeCard.rejected, (state, action) => {
         state.tokenization = {
