@@ -49,7 +49,7 @@ Build it from the Radix `Dialog` primitive already in the project, for the focus
   - Focus moves inside on open and returns on close.
   - The footer is always rendered.
 
-- [ ] **Step 2: Quote thunk**
+- [x] **Step 2: Quote thunk**
 
   `fetchQuote({ productId, quantity })` runs when `step` becomes `summary`.
   - Success stores the quote.
@@ -58,7 +58,7 @@ Build it from the Radix `Dialog` primitive already in the project, for the focus
     2. offer "Change quantity", which closes the backdrop, sets `step: 'idle'`, clears the vault and refreshes the product.
   - `PRODUCT_NOT_FOUND`: the product is gone; go back to the list.
 
-- [ ] **Step 3: Summary content**
+- [x] **Step 3: Summary content**
 
   - Rows: product amount, base fee, delivery fee, then the total in bold, each with `formatMoney` and **no arithmetic in the frontend**.
   - The card shows as "VISA •••• 4242".
@@ -68,13 +68,13 @@ Build it from the Radix `Dialog` primitive already in the project, for the focus
   - The pay button is disabled until both are checked and the quote is loaded.
   - "Edit details" goes back to `form`, clearing the vault, because the card has to be entered again.
 
-- [ ] **Step 4: Idempotency key**
+- [x] **Step 4: Idempotency key**
 
   When the summary opens and there is no key, generate one with `crypto.randomUUID()` and store it in `checkout.idempotencyKey`, which is persisted. [07a](07a-pay-transaction.md) uses it.
 
   Test: the key is created once and survives re-renders.
 
-- [ ] **Step 5: Tests**
+- [x] **Step 5: Tests**
 
   - Amounts are shown exactly as in the fixture.
   - The pay button is disabled until both boxes are checked.

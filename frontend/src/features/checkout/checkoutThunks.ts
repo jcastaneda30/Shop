@@ -1,7 +1,7 @@
 import { createAppAsyncThunk } from '@/app/hooks';
 import type { CardFields } from '@/lib/cardValidation';
 import { trimCustomer } from '@/lib/formValidation';
-import type { CheckoutConfig, CustomerInput } from '@/services/apiTypes';
+import type { CheckoutConfig, CustomerInput, Quote } from '@/services/apiTypes';
 
 export type RegisteredCustomer = { id: string; submitted: CustomerInput };
 
@@ -51,6 +51,21 @@ export const fetchCheckoutConfig = createAppAsyncThunk<CheckoutConfig, void>(
   {
     // Fetched on every modal open so fees and acceptance tokens never go stale; one at a time.
     condition: (_, { getState }) => getState().checkout.config.status !== 'loading',
+  },
+);
+
+export type QuoteRequest = { productId: string; quantity: number };
+
+// The quote is the only source of amounts: the frontend shows it and never recomputes it.
+export const fetchQuote = createAppAsyncThunk<Quote, QuoteRequest>(
+  'checkout/fetchQuote',
+  async ({ productId, quantity }, { extra, rejectWithValue }) => {
+    const result = await extra.api.getQuote(productId, quantity);
+    if (!result.ok) {
+      const { code, message, details } = result.error;
+      return rejectWithValue({ code, message, ...(details ? { details } : {}) });
+    }
+    return result.data;
   },
 );
 
