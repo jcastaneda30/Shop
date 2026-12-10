@@ -64,7 +64,7 @@ The frontend mirrors these shapes as TypeScript types in `src/services/` and che
 | `TRANSACTION_NOT_FOUND` | 404 | |
 | `DELIVERY_NOT_FOUND` | 404 | The delivery does not exist, or the transaction is not approved |
 | `INSUFFICIENT_STOCK` | 409 | Not enough units. `details.availableStock` |
-| `IDEMPOTENCY_KEY_REUSED` | 409 | The same `Idempotency-Key` was sent with a different body |
+| `IDEMPOTENCY_KEY_REUSED` | 409 | The same `Idempotency-Key` was sent with a different body. `details.transactionId` is the existing transaction |
 | `RATE_LIMITED` | 429 | Too many requests |
 | `PAYMENT_GATEWAY_UNAVAILABLE` | 502 | The payment gateway did not answer (only for `GET /checkout/config`) |
 | `INTERNAL_ERROR` | 500 | Unexpected error. No details are leaked |
@@ -214,6 +214,7 @@ Everything the frontend needs to tokenize the card and show the terms. Nothing h
 ```json
 {
   "publicKey": "pub_test_xxxxxxxx",
+  "tokenizationKey": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBg...\n-----END PUBLIC KEY-----",
   "currency": "COP",
   "baseFeeInCents": 300000,
   "deliveryFeeInCents": 1000000,
@@ -223,6 +224,8 @@ Everything the frontend needs to tokenize the card and show the terms. Nothing h
   }
 }
 ```
+
+- `tokenizationKey`: the gateway's RSA public key (PEM) that the browser uses to encrypt the card payload (JWE) before asking the gateway for a card token. The backend gets it from the gateway's `GET /tokens/keys/tokenization` with the public key and may cache it. The browser cannot read that gateway endpoint itself, because the gateway does not answer it with CORS headers. It is a public key: nothing here is secret.
 
 Errors: `502 PAYMENT_GATEWAY_UNAVAILABLE`.
 
@@ -334,7 +337,7 @@ Errors:
 - `404 PRODUCT_NOT_FOUND`.
 - `404 CUSTOMER_NOT_FOUND`.
 - `409 INSUFFICIENT_STOCK`: no transaction is created and the gateway is not called.
-- `409 IDEMPOTENCY_KEY_REUSED`.
+- `409 IDEMPOTENCY_KEY_REUSED`: the key belongs to an existing transaction created with a different body, for example after a refresh in which the customer typed the card again and got a new token. `details.transactionId` is that transaction's ID, so the frontend follows it with `GET /transactions/:id` instead of paying again. The gateway is not called.
 
 ### `GET /transactions/:id` (UC-08)
 
