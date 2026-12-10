@@ -95,11 +95,12 @@ describe('Transactions (e2e)', () => {
 
     it('the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED', async () => {
       const key = randomUUID();
-      await postTransaction(
+      const created = await postTransaction(
         app,
         purchaseBody(PRODUCTS.speaker, customerId),
         key,
       ).expect(201);
+      const paymentsBefore = gateway.createdPayments.length;
 
       const response = await postTransaction(
         app,
@@ -107,7 +108,11 @@ describe('Transactions (e2e)', () => {
         key,
       ).expect(409);
 
-      expect(response.body).toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+      expect(response.body).toMatchObject({
+        code: 'IDEMPOTENCY_KEY_REUSED',
+        details: { transactionId: (created.body as TransactionBody).id },
+      });
+      expect(gateway.createdPayments).toHaveLength(paymentsBefore);
     });
 
     it('two purchases of the last unit at the same time: one wins, the stock ends at 0, the loser never reaches the gateway', async () => {

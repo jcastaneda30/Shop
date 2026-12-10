@@ -61,7 +61,9 @@ export const PaymentGatewayMapper = {
    */
   toTokenizationKey(body: unknown): string | null {
     if (!isRecord(body) || !isRecord(body.data)) return null;
-    const match = PEM_PUBLIC_KEY.exec(String(body.data.publicKey ?? '').trim());
+    const { publicKey } = body.data;
+    if (typeof publicKey !== 'string') return null;
+    const match = PEM_PUBLIC_KEY.exec(publicKey.trim());
     if (!match) return null;
     const base64Body = match[1].replace(/\s+/g, '\n').trim();
     return base64Body

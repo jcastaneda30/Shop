@@ -14,7 +14,11 @@ export type TransactionAlreadyFinalized = {
   code: 'TRANSACTION_ALREADY_FINALIZED';
   transactionId: string;
 };
-export type IdempotencyKeyReused = { code: 'IDEMPOTENCY_KEY_REUSED' };
+/** `transactionId` is the transaction that already owns the key, so the client can follow it instead of paying again. */
+export type IdempotencyKeyReused = {
+  code: 'IDEMPOTENCY_KEY_REUSED';
+  transactionId: string;
+};
 /** Internal: a concurrent request with the same Idempotency-Key won the insert. */
 export type DuplicateIdempotencyKey = { code: 'DUPLICATE_IDEMPOTENCY_KEY' };
 /** A payment event that is not valid JSON, has an unexpected shape or a checksum that does not match. */
