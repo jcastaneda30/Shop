@@ -70,7 +70,7 @@ Build it from the Radix `Dialog` primitive already in the project, for the focus
 
 - [ ] **Step 4: Idempotency key**
 
-  When the summary opens and there is no key, generate one with `crypto.randomUUID()` and store it in `checkout.idempotencyKey`, which is persisted. [07](07-pay-and-poll.md) uses it.
+  When the summary opens and there is no key, generate one with `crypto.randomUUID()` and store it in `checkout.idempotencyKey`, which is persisted. [07a](07a-pay-transaction.md) uses it.
 
   Test: the key is created once and survives re-renders.
 

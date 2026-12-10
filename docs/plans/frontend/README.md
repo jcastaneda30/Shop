@@ -1,23 +1,28 @@
 # Frontend work plan
 
-Ten tasks, done in order. Each one is a branch from `develop` and a pull request back to it. Rules: [../../../frontend/AGENTS.md](../../../frontend/AGENTS.md). Contract: [../api-contract.md](../api-contract.md).
+Fourteen tasks, done in order. Each one is a branch from `develop` and a pull request back to it. Rules: [../../../frontend/AGENTS.md](../../../frontend/AGENTS.md). Contract: [../api-contract.md](../api-contract.md).
 
 The frontend never needs the backend to be finished:
 - Unit tests mock the API client with fixtures copied from the contract.
-- Manual browser checks use a local backend if one is running; otherwise they use the dev fixtures server from [01](01-foundation.md).
+- Manual browser checks use a local backend if one is running; otherwise they use the dev fixtures server from [01c](01c-fixtures-server.md).
 
 | # | Task | Use case | Branch | Depends on |
 |---|---|---|---|---|
-| 01 | [Foundation](01-foundation.md) | — | `chore/fe-foundation` | — |
-| 02 | [Product list](02-product-list.md) | FE-01 | `feat/fe-01-product-list` | 01 |
+| 01a | [API client](01a-api-client.md) | — | `chore/fe-api-client` | — |
+| 01b | [Store, persistence and router](01b-store-and-router.md) | — | `chore/fe-store-and-router` | 01a |
+| 01c | [Fixtures server](01c-fixtures-server.md) | — | `chore/fe-fixtures-server` | 01b |
+| 02 | [Product list](02-product-list.md) | FE-01 | `feat/fe-01-product-list` | 01c |
 | 03 | [Product page](03-product-page.md) | FE-02 | `feat/fe-02-product-page` | 02 |
 | 04 | [Checkout modal](04-checkout-modal.md) | FE-03 | `feat/fe-03-checkout-modal` | 03 |
 | 05 | [Card tokenization](05-card-tokenization.md) | FE-04 | `feat/fe-04-card-tokenization` | 04 |
 | 06 | [Summary backdrop](06-summary-backdrop.md) | FE-05 | `feat/fe-05-summary-backdrop` | 05 |
-| 07 | [Pay and poll](07-pay-and-poll.md) | FE-06 | `feat/fe-06-pay-and-poll` | 06 |
-| 08 | [Final status and recovery](08-final-status-and-recovery.md) | FE-07 | `feat/fe-07-final-status-and-recovery` | 07 |
-| 09 | [Quality and responsive](09-quality-and-responsive.md) | — | `chore/fe-quality-and-responsive` | 08 |
-| 10 | [Deploy on S3 and CloudFront](10-deploy-s3-cloudfront.md) | — | `chore/fe-deploy-s3-cloudfront` | 09 |
+| 07a | [Pay transaction](07a-pay-transaction.md) | FE-06 | `feat/fe-06-pay-transaction` | 06 |
+| 07b | [Poll transaction status](07b-poll-transaction.md) | FE-06 | `feat/fe-06-poll-transaction` | 07a |
+| 08a | [Transaction result](08a-transaction-result.md) | FE-07 | `feat/fe-07-transaction-result` | 07b |
+| 08b | [Checkout recovery after refresh](08b-checkout-recovery.md) | FE-07 | `feat/fe-07-checkout-recovery` | 08a |
+| 09 | [Quality and responsive](09-quality-and-responsive.md) | — | `chore/fe-quality-and-responsive` | 08b |
+| 10a | [CDK stack](10a-cdk-stack.md) | — | `chore/fe-cdk-stack` | 09 |
+| 10b | [Deploy on S3 and CloudFront](10b-deploy.md) | — | `chore/fe-deploy` | 10a |
 
 ## Flow and steps
 

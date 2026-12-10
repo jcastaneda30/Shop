@@ -12,7 +12,7 @@
 - "UI interactions must work properly and fit into UI boundaries."
 - "Mobile oriented web app."
 
-**Branch:** `feat/fe-01-product-list` · **Depends on:** [01](01-foundation.md).
+**Branch:** `feat/fe-01-product-list` · **Depends on:** [01c](01c-fixtures-server.md).
 
 ## Contract
 

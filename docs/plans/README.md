@@ -3,7 +3,7 @@
 The work is split into two independent tracks, one task per file, done in order:
 
 - [backend/](backend/README.md): NestJS API, 16 tasks.
-- [frontend/](frontend/README.md): React SPA, 10 tasks.
+- [frontend/](frontend/README.md): React SPA, 14 tasks.
 
 The tracks never depend on each other. They meet only through [api-contract.md](api-contract.md): the backend implements it and the frontend mocks it in its tests. Both tracks can run at the same time. [final-delivery.md](final-delivery.md) joins them once both are deployed.
 
@@ -83,14 +83,14 @@ Every line of the requirements maps to a task.
 | Database seeded with dummy products, no create-product endpoint | [backend 01b](backend/01b-database-prisma.md) |
 | Coverage above 80 % with results in the README, both projects | [backend 13](backend/13-quality-and-security.md), [frontend 09](frontend/09-quality-and-responsive.md), [final-delivery.md](final-delivery.md) |
 | Backend docs: folder architecture, data model, public Swagger URL | [backend 13](backend/13-quality-and-security.md), [backend 14b](backend/14b-deploy-ecs.md) |
-| SPA in React with Redux and Flux; refresh recovery; transaction data stored safely | [frontend 01](frontend/01-foundation.md), [frontend 08](frontend/08-final-status-and-recovery.md) |
+| SPA in React with Redux and Flux; refresh recovery; transaction data stored safely | [frontend 01a](frontend/01a-api-client.md), [frontend 01b](frontend/01b-store-and-router.md), [frontend 08b](frontend/08b-checkout-recovery.md) |
 | Product page with stock, description and price; "Pay with credit card" opens a modal | [frontend 03](frontend/03-product-page.md), [frontend 04](frontend/04-checkout-modal.md) |
 | Card validation with VISA and MasterCard logos, fake card data; delivery info | [frontend 04](frontend/04-checkout-modal.md) |
 | Summary with product amount, base fee and delivery fee and a pay button, in a backdrop | [frontend 06](frontend/06-summary-backdrop.md) |
-| Show the result and go back to the product page with the stock updated | [frontend 08](frontend/08-final-status-and-recovery.md) |
+| Show the result and go back to the product page with the stock updated | [frontend 08a](frontend/08a-transaction-result.md) |
 | Mobile first down to iPhone SE, fits UI boundaries, fast images, flexbox or grid, shadcn/ui | [frontend 02](frontend/02-product-list.md), [frontend 03](frontend/03-product-page.md), [frontend 09](frontend/09-quality-and-responsive.md) |
-| Frontend docs: Redux store structure, coverage results | [frontend 01](frontend/01-foundation.md), [frontend 09](frontend/09-quality-and-responsive.md) |
+| Frontend docs: Redux store structure, coverage results | [frontend 01b](frontend/01b-store-and-router.md), [frontend 09](frontend/09-quality-and-responsive.md) |
 | Sandbox only; sandbox URL and keys from env vars | [backend 01b](backend/01b-database-prisma.md), [backend 06](backend/06-checkout-config.md) |
-| App and API deployed and connected; IaC as a plus | [backend 14a](backend/14a-docker-image.md), [backend 14b](backend/14b-deploy-ecs.md), [frontend 10](frontend/10-deploy-s3-cloudfront.md) |
+| App and API deployed and connected; IaC as a plus | [backend 14a](backend/14a-docker-image.md), [backend 14b](backend/14b-deploy-ecs.md), [frontend 10a](frontend/10a-cdk-stack.md), [frontend 10b](frontend/10b-deploy.md) |
 | Gateway name never in the repo; branches, PRs, continuous commits; AI mentioned in the README | Every task's "Done when"; [final-delivery.md](final-delivery.md) |
-| Bonus: OWASP, HTTPS and security headers; responsive across browsers; clean code; hexagonal; ROP | [backend 02](backend/02-shared-kernel.md), [backend 13](backend/13-quality-and-security.md), [backend 14a](backend/14a-docker-image.md), [backend 14b](backend/14b-deploy-ecs.md), [frontend 09](frontend/09-quality-and-responsive.md), [frontend 10](frontend/10-deploy-s3-cloudfront.md) |
+| Bonus: OWASP, HTTPS and security headers; responsive across browsers; clean code; hexagonal; ROP | [backend 02](backend/02-shared-kernel.md), [backend 13](backend/13-quality-and-security.md), [backend 14a](backend/14a-docker-image.md), [backend 14b](backend/14b-deploy-ecs.md), [frontend 09](frontend/09-quality-and-responsive.md), [frontend 10a](frontend/10a-cdk-stack.md), [frontend 10b](frontend/10b-deploy.md) |
