@@ -89,7 +89,7 @@ Read from the gateway's docs. Check them in the sandbox.
 
 ## Steps
 
-- [ ] **Step 1: Transaction entity**
+- [x] **Step 1: Transaction entity**
 
   Tests first.
   - `Transaction.createPending(props)`: checks that the amounts add up and the quantity is valid.
@@ -101,13 +101,13 @@ Read from the gateway's docs. Check them in the sandbox.
 
   `finalize` is added in [09](09-get-and-sync-transaction.md).
 
-- [ ] **Step 2: Value objects**
+- [x] **Step 2: Value objects**
 
   - `ShippingAddress.create`: the same rules as the DTO, enforced again in the domain.
   - `TransactionReference.generate(idGenerator, clock)`: `TX-<yyyyMMdd>-<12 random base32 chars>`, at most 64 chars.
   - `requestFingerprint(input)`: SHA-256 of a canonical JSON of `productId`, `quantity`, `customerId`, `shippingAddress` and `installments`. The card token and the acceptance tokens are left out, because a retry after a refresh may carry a new token.
 
-- [ ] **Step 3: Repository port**
+- [x] **Step 3: Repository port**
 
   ```ts
   export interface TransactionRepository {
@@ -118,7 +118,7 @@ Read from the gateway's docs. Check them in the sandbox.
   }
   ```
 
-- [ ] **Step 4: Gateway port**
+- [x] **Step 4: Gateway port**
 
   ```ts
   createPayment(request: {
@@ -129,7 +129,7 @@ Read from the gateway's docs. Check them in the sandbox.
 
   `PaymentRejected = { code: 'PAYMENT_REJECTED'; reason: string }`. This error is internal: the HTTP response is `201` with status `ERROR`.
 
-- [ ] **Step 5: Failing use case tests**
+- [x] **Step 5: Failing use case tests**
 
   Using in-memory fakes for every port. One test per branch of [Order of operations](#order-of-operations):
   - Happy path: `201`, the gateway is called once with the amount from `calculatePurchase` and the stored customer email, and `externalPaymentId` is stored.
@@ -142,11 +142,11 @@ Read from the gateway's docs. Check them in the sandbox.
 
   Run: `npm test -- create-and-pay`. Expected: FAIL.
 
-- [ ] **Step 6: Implement the use case**
+- [x] **Step 6: Implement the use case**
 
   Chain the steps with `andThenAsync`, keeping one private method per step, so `execute` reads like the order of operations. Return `{ transaction, replayed }`.
 
-- [ ] **Step 7: Prisma adapter**
+- [x] **Step 7: Prisma adapter**
 
   `reserveStockAndCreate` uses an interactive `prisma.$transaction(async (tx) => ...)` with the conditional `updateMany` on the product, then `tx.transaction.create`. It maps `P2002` on `idempotency_key` to `DuplicateIdempotencyKey`.
 
@@ -154,7 +154,7 @@ Read from the gateway's docs. Check them in the sandbox.
 
   Specs use a mocked Prisma and cover `count` 0 and 1, `P2002`, and the conditional save.
 
-- [ ] **Step 8: Gateway adapter `createPayment`**
+- [x] **Step 8: Gateway adapter `createPayment`**
 
   - `IntegritySignature.sign(reference, amountInCents, currency, secret)`. Test it with the example from the gateway's docs: reference `sk8-438k4-xmxm392-sn2m2`, amount `4990000`, currency `COP`, and a known secret, compared against the documented hash.
   - The adapter maps:
@@ -163,7 +163,7 @@ Read from the gateway's docs. Check them in the sandbox.
     - 5xx, timeout or invalid JSON to `PaymentGatewayUnavailable`.
   - The card token and the signature are never logged.
 
-- [ ] **Step 9: DTOs and controller**
+- [x] **Step 9: DTOs and controller**
 
   - `CreateTransactionRequestDto`, `ShippingAddressDto` and `PaymentDto` exactly as in the contract, with `@ValidateNested()` and `@Type()`.
   - `@IdempotencyKey(IdempotencyKeyPipe)` from [02](02-shared-kernel.md).
@@ -175,7 +175,7 @@ Read from the gateway's docs. Check them in the sandbox.
   - 201 versus 200,
   - each error code to its status.
 
-- [ ] **Step 10: E2E**
+- [x] **Step 10: E2E**
 
   With `FakePaymentGateway` and the seeded database:
   - The happy path returns 201 `PENDING`, and the product's stock went down by the quantity.
@@ -184,7 +184,7 @@ Read from the gateway's docs. Check them in the sandbox.
   - A missing `Idempotency-Key` returns 400 `IDEMPOTENCY_KEY_REQUIRED`.
   - **Last unit:** two parallel requests (`Promise.all`) with different keys for a product with stock 1. Exactly one gets 201 and the other gets 409, and the stock ends at 0, never −1.
 
-- [ ] **Step 11: Manual sandbox check**
+- [ ] **Step 11: Manual sandbox check** (pending: needs the real sandbox keys; the adapter sends `CARD` until it is checked)
 
   Use the real adapter and a token from the sandbox:
   - Tokenize `4242 4242 4242 4242` with `curl` against `/tokens/cards` and the public key.
@@ -192,7 +192,7 @@ Read from the gateway's docs. Check them in the sandbox.
 
   Write the observed card `type` value (`CARD` or `TARJETA`) in the adapter.
 
-- [ ] **Step 12: Verify and commit**
+- [x] **Step 12: Verify and commit**
 
   Run: `npm run lint && npm run build && npm run test:cov && npm run test:e2e`.
 
@@ -212,6 +212,6 @@ Read from the gateway's docs. Check them in the sandbox.
 
 ## Done when
 
-- [ ] The card token is not stored in the database and never appears in the logs.
-- [ ] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] The card token is not stored in the database and never appears in the logs.
+- [x] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
+- [x] The gateway's name does not appear in the repo.

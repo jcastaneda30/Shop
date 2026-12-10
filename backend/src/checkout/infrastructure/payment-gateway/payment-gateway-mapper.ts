@@ -1,4 +1,21 @@
-import type { AcceptanceTokens } from '../../domain/ports/payment-gateway';
+import type { TransactionStatus } from '../../../transactions/domain/value-objects/transaction-status';
+import type {
+  AcceptanceTokens,
+  CreatedPayment,
+} from '../../domain/ports/payment-gateway';
+
+const STATUSES: readonly string[] = [
+  'PENDING',
+  'APPROVED',
+  'DECLINED',
+  'VOIDED',
+  'ERROR',
+];
+
+export const toStatus = (value: unknown): TransactionStatus | null =>
+  typeof value === 'string' && STATUSES.includes(value)
+    ? (value as TransactionStatus)
+    : null;
 
 // The gateway's JSON shapes live only in this folder.
 
@@ -32,5 +49,27 @@ export const PaymentGatewayMapper = {
         permalink: personalData.permalink,
       },
     };
+  },
+
+  /** Reads `data.id` and `data.status` of a created payment. */
+  toCreatedPayment(body: unknown): CreatedPayment | null {
+    if (
+      !isRecord(body) ||
+      !isRecord(body.data) ||
+      typeof body.data.id !== 'string'
+    )
+      return null;
+    return {
+      externalPaymentId: body.data.id,
+      status: toStatus(body.data.status) ?? 'PENDING',
+    };
+  },
+
+  /** A short reason for a rejected request, from `error.reason` or `error.type`. */
+  toRejectionReason(body: unknown, status: number): string {
+    const error = isRecord(body) && isRecord(body.error) ? body.error : {};
+    if (typeof error.reason === 'string') return error.reason;
+    if (typeof error.type === 'string') return error.type;
+    return `Rejected with HTTP ${status}`;
   },
 };

@@ -1,5 +1,9 @@
 import type { Result } from '../../../shared/domain/result';
-import type { PaymentGatewayUnavailable } from '../errors/payment-gateway-errors';
+import type { TransactionStatus } from '../../../transactions/domain/value-objects/transaction-status';
+import type {
+  PaymentGatewayUnavailable,
+  PaymentRejected,
+} from '../errors/payment-gateway-errors';
 
 export const PAYMENT_GATEWAY = Symbol('PaymentGateway');
 
@@ -11,8 +15,30 @@ export type AcceptanceTokens = {
   personalDataAuth: AcceptanceToken;
 };
 
+export type PaymentRequest = {
+  reference: string;
+  amountInCents: number;
+  currency: 'COP';
+  customerEmail: string;
+  /** Single-use card token from the browser. Never stored or logged. */
+  cardToken: string;
+  installments: number;
+  acceptanceToken: string;
+  personalDataAuthToken: string;
+};
+
+export type CreatedPayment = {
+  externalPaymentId: string;
+  status: TransactionStatus;
+};
+
 export interface PaymentGateway {
   getAcceptanceTokens(): Promise<
     Result<AcceptanceTokens, PaymentGatewayUnavailable>
+  >;
+  createPayment(
+    request: PaymentRequest,
+  ): Promise<
+    Result<CreatedPayment, PaymentRejected | PaymentGatewayUnavailable>
   >;
 }
