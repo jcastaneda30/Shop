@@ -239,13 +239,18 @@ describe('PaymentGatewayAdapter', () => {
       async (status) => {
         fetchMock.mockResolvedValue(
           jsonResponse(200, {
-            data: { id: 'ext-1', status, status_message: 'msg' },
+            data: {
+              id: 'ext-1',
+              reference: 'TX-1',
+              status,
+              status_message: 'msg',
+            },
           }),
         );
 
         expect(await adapter.getPaymentStatus('ext-1')).toEqual({
           ok: true,
-          value: { status, statusMessage: 'msg' },
+          value: { status, statusMessage: 'msg', reference: 'TX-1' },
         });
         const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
         expect(url).toBe('https://api-sandbox.test/v1/transactions/ext-1');

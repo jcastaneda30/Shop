@@ -1,3 +1,4 @@
+import { SQSClient } from '@aws-sdk/client-sqs';
 import { Module } from '@nestjs/common';
 import {
   PAYMENT_GATEWAY,
@@ -31,11 +32,18 @@ import { CryptoIdGenerator } from '../../shared/infrastructure/ids/crypto-id-gen
 import { FinalizeTransactionUseCase } from '../application/use-cases/finalize-transaction-use-case';
 import { GetTransactionUseCase } from '../application/use-cases/get-transaction-use-case';
 import { CreateAndPayTransactionUseCase } from '../application/use-cases/create-and-pay-transaction-use-case';
+import { HandlePaymentEventUseCase } from '../application/use-cases/handle-payment-event-use-case';
+import {
+  PAYMENT_EVENT_VERIFIER,
+  type PaymentEventVerifier,
+} from '../domain/ports/payment-event-verifier';
 import {
   TRANSACTION_REPOSITORY,
   type TransactionRepository,
 } from '../domain/ports/transaction-repository';
 import { TransactionsController } from './http/transactions.controller';
+import { ChecksumPaymentEventVerifier } from './messaging/checksum-payment-event-verifier';
+import { SqsPaymentEventsConsumer } from './messaging/sqs-payment-events-consumer';
 import { PrismaTransactionRepository } from './persistence/prisma-transaction-repository';
 
 @Module({
@@ -98,6 +106,47 @@ import { PrismaTransactionRepository } from './persistence/prisma-transaction-re
         ID_GENERATOR,
         APP_CONFIG,
       ],
+    },
+    {
+      provide: PAYMENT_EVENT_VERIFIER,
+      useFactory: (config: AppConfig) =>
+        new ChecksumPaymentEventVerifier(config.paymentGateway.eventsSecret),
+      inject: [APP_CONFIG],
+    },
+    {
+      provide: HandlePaymentEventUseCase,
+      useFactory: (
+        verifier: PaymentEventVerifier,
+        transactions: TransactionRepository,
+        gateway: PaymentGateway,
+        finalize: FinalizeTransactionUseCase,
+      ) =>
+        new HandlePaymentEventUseCase(
+          verifier,
+          transactions,
+          gateway,
+          finalize,
+        ),
+      inject: [
+        PAYMENT_EVENT_VERIFIER,
+        TRANSACTION_REPOSITORY,
+        PAYMENT_GATEWAY,
+        FinalizeTransactionUseCase,
+      ],
+    },
+    {
+      provide: SqsPaymentEventsConsumer,
+      // Credentials come from the SDK's default chain: env vars locally, the task role on ECS.
+      useFactory: (config: AppConfig, handle: HandlePaymentEventUseCase) =>
+        new SqsPaymentEventsConsumer(
+          new SQSClient({
+            region: config.aws.region,
+            endpoint: config.aws.endpointUrl,
+          }),
+          config.aws.paymentEventsQueueUrl,
+          handle,
+        ),
+      inject: [APP_CONFIG, HandlePaymentEventUseCase],
     },
   ],
   exports: [TRANSACTION_REPOSITORY, FinalizeTransactionUseCase],

@@ -30,6 +30,8 @@ export type PaymentRequest = {
 export type PaymentStatus = {
   status: TransactionStatus;
   statusMessage: string | null;
+  /** Our reference, as the gateway stored it; null if the answer did not include it. */
+  reference: string | null;
 };
 
 export type CreatedPayment = {

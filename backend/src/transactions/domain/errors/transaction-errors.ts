@@ -17,3 +17,8 @@ export type TransactionAlreadyFinalized = {
 export type IdempotencyKeyReused = { code: 'IDEMPOTENCY_KEY_REUSED' };
 /** Internal: a concurrent request with the same Idempotency-Key won the insert. */
 export type DuplicateIdempotencyKey = { code: 'DUPLICATE_IDEMPOTENCY_KEY' };
+/** A payment event that is not valid JSON, has an unexpected shape or a checksum that does not match. */
+export type InvalidPaymentEvent = {
+  code: 'INVALID_PAYMENT_EVENT';
+  reason: string;
+};
