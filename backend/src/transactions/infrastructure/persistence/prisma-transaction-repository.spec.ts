@@ -1,0 +1,116 @@
+import { transactionRecord } from '../../../../test/support/transaction-records';
+import { aPendingTransaction } from '../../../../test/support/transaction-fixtures';
+import { Prisma } from '../../../generated/prisma/client';
+import type { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
+import { PrismaTransactionRepository } from './prisma-transaction-repository';
+import { TransactionMapper } from './transaction-mapper';
+
+describe('PrismaTransactionRepository', () => {
+  const tx = {
+    product: { updateMany: jest.fn(), findUnique: jest.fn() },
+    transaction: {
+      create: jest.fn(),
+      findUnique: jest.fn(),
+      updateMany: jest.fn(),
+    },
+  };
+  const prisma = {
+    ...tx,
+    $transaction: (work: (client: typeof tx) => Promise<unknown>) => work(tx),
+  } as unknown as PrismaService;
+  const repository = new PrismaTransactionRepository(prisma);
+  const pending = aPendingTransaction();
+
+  beforeEach(() => jest.resetAllMocks());
+
+  it('maps a record to the entity and back', () => {
+    const record = transactionRecord({ delivery: { id: 'd1' } });
+
+    const transaction = TransactionMapper.toDomain(record);
+
+    expect(transaction.toProps().deliveryId).toBe('d1');
+    expect(TransactionMapper.toCreateData(transaction)).toEqual(
+      TransactionMapper.toCreateData(pending),
+    );
+  });
+
+  describe('reserveStockAndCreate', () => {
+    it('decrements the stock only if enough units remain, then inserts the transaction', async () => {
+      tx.product.updateMany.mockResolvedValue({ count: 1 });
+      tx.transaction.create.mockResolvedValue(transactionRecord());
+
+      const result = await repository.reserveStockAndCreate(pending);
+
+      expect(tx.product.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: pending.toProps().productId,
+          isActive: true,
+          stock: { gte: 2 },
+        },
+        data: { stock: { decrement: 2 } },
+      });
+      expect(result.ok && result.value.id).toBe(pending.id);
+    });
+
+    it('returns INSUFFICIENT_STOCK with the units left and inserts nothing', async () => {
+      tx.product.updateMany.mockResolvedValue({ count: 0 });
+      tx.product.findUnique.mockResolvedValue({ stock: 1 });
+
+      expect(await repository.reserveStockAndCreate(pending)).toEqual({
+        ok: false,
+        error: { code: 'INSUFFICIENT_STOCK', availableStock: 1 },
+      });
+      expect(tx.transaction.create).not.toHaveBeenCalled();
+    });
+
+    it('turns a unique violation on the idempotency key into DUPLICATE_IDEMPOTENCY_KEY', async () => {
+      tx.product.updateMany.mockResolvedValue({ count: 1 });
+      tx.transaction.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: 'test',
+        }),
+      );
+      tx.transaction.findUnique.mockResolvedValue(transactionRecord());
+
+      expect(await repository.reserveStockAndCreate(pending)).toEqual({
+        ok: false,
+        error: { code: 'DUPLICATE_IDEMPOTENCY_KEY' },
+      });
+    });
+
+    it('rethrows any other error', async () => {
+      tx.product.updateMany.mockRejectedValue(new Error('database down'));
+
+      await expect(repository.reserveStockAndCreate(pending)).rejects.toThrow(
+        'database down',
+      );
+    });
+  });
+
+  it.each([
+    [1, true],
+    [0, false],
+  ])(
+    'save writes only while the status is the expected one (count %i)',
+    async (count, saved) => {
+      tx.transaction.updateMany.mockResolvedValue({ count });
+
+      expect(await repository.save(pending, 'PENDING')).toBe(saved);
+      expect(tx.transaction.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: pending.id, status: 'PENDING' },
+        }),
+      );
+    },
+  );
+
+  it('finds by ID and by idempotency key, or null', async () => {
+    tx.transaction.findUnique
+      .mockResolvedValueOnce(transactionRecord())
+      .mockResolvedValueOnce(null);
+
+    expect((await repository.findById(pending.id))?.id).toBe(pending.id);
+    expect(await repository.findByIdempotencyKey('nope')).toBeNull();
+  });
+});
