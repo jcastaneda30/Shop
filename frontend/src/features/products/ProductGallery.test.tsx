@@ -52,9 +52,13 @@ describe('ProductGallery', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Image 5 of 6' }));
 
-    expect(renderedImageUrls()).toEqual(
-      expect.arrayContaining(['https://images.example.net/p/4.webp', 'https://images.example.net/p/5.webp']),
-    );
+    // The images in between are skipped: only what was seen and the next one download.
+    expect(renderedImageUrls()).toEqual([
+      'https://images.example.net/p/0.webp',
+      'https://images.example.net/p/1.webp',
+      'https://images.example.net/p/4.webp',
+      'https://images.example.net/p/5.webp',
+    ]);
     expect(screen.getByRole('button', { name: 'Image 5 of 6' })).toHaveAttribute('aria-current', 'true');
     expect(screen.getByRole('button', { name: 'Image 1 of 6' })).not.toHaveAttribute('aria-current');
   });

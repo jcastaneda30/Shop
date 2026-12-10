@@ -13,7 +13,7 @@ type ProductGalleryProps = {
 };
 
 export function ProductGallery({ images, productName }: ProductGalleryProps) {
-  const { currentIndex, loadedUpTo, goTo, next, previous } = useProgressiveGallery(images.length);
+  const { currentIndex, isLoaded, goTo, next, previous } = useProgressiveGallery(images.length);
   const swipeStartX = useRef<number | null>(null);
 
   if (images.length === 0) {
@@ -80,7 +80,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
               className="aspect-square w-full shrink-0"
               aria-hidden={index !== currentIndex || undefined}
             >
-              {index <= loadedUpTo ? (
+              {isLoaded(index) ? (
                 <img
                   src={image.url}
                   alt={image.altText}
