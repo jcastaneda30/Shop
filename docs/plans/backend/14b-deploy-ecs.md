@@ -62,6 +62,7 @@ The frontend's stack is added to the same `infra/` app in frontend task 10. Each
     - an ECS cluster and a Fargate service (0.5 vCPU, 1 GB) behind an ALB, with the `/health` check;
     - a CloudFront distribution in front of the ALB;
     - task env vars from config, secrets from Secrets Manager (gateway keys, integrity and events secrets, database URL);
+    - a migration task definition from the `migrate` image target of [14a](14a-docker-image.md), with the database owner's URL. The API's database user has data permissions only (no DDL);
     - IAM to receive and delete on the queue;
     - logs in CloudWatch with 14-day retention.
 
@@ -81,7 +82,7 @@ The frontend's stack is added to the same `infra/` app in frontend task 10. Each
 
 - [ ] **Step 4: Deploy**
 
-  Run: `npx cdk deploy --all` with a profile of the user's AWS account. Then:
+  Run: `npx cdk deploy --all` with a profile of the user's AWS account. On every deploy, run the migration task (`aws ecs run-task`) and wait for it to exit with 0 before updating the API service. Then, the first time:
   - `npm run seed:images` with the bucket name;
   - an ECS one-off task that runs `npx prisma db seed`.
 

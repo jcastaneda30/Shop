@@ -59,6 +59,33 @@ Each release is a conditional update on `stock_released_at`, so the units go bac
 
 Finalizing a failed payment does not touch the stock: the job returns it on its next run. So the product's stock can lag up to about one interval (a second) behind a failure.
 
+## Docker images
+
+One `Dockerfile` (multi-stage, `node:26-alpine`) builds two images. Both run as the unprivileged `node` user and hold no `.env` or secrets: every variable is passed at runtime (in AWS, from Secrets Manager through the ECS task definition).
+
+| Image | Build | What it does |
+|---|---|---|
+| API | `docker build -t shop-backend .` | Runs `node dist/main.js`. Holds only `dist/` and the production dependencies, without the Prisma CLI |
+| Migrations | `docker build --target migrate -t shop-backend-migrate .` | Runs `prisma migrate deploy` and exits. Run it once per deploy, before the API |
+
+The API does not migrate on start, so its database user needs no permission to change the schema, and a failed migration stops the deploy instead of restarting the API in a loop.
+
+Run both locally against the Compose services (from inside a container, the host is `host.docker.internal`):
+
+```bash
+DB=postgresql://shop:shop@host.docker.internal:5433/shop
+
+docker run --rm -e DATABASE_URL=$DB shop-backend-migrate
+
+docker run --rm -p 3000:3000 --env-file .env \
+  -e DATABASE_URL=$DB \
+  -e AWS_ENDPOINT_URL=http://host.docker.internal:4566 \
+  -e PAYMENT_EVENTS_QUEUE_URL=http://host.docker.internal:4566/000000000000/payment-events \
+  shop-backend
+
+curl localhost:3000/health   # { "status": "ok" }
+```
+
 ## Scripts
 
 | Script | Description |
