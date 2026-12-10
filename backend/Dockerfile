@@ -1,0 +1,50 @@
+# syntax=docker/dockerfile:1
+
+# Two images from one Dockerfile:
+#   docker build -t shop-backend .                           API (default, last stage)
+#   docker build --target migrate -t shop-backend-migrate .  migrations, run once per deploy
+# Secrets are not baked in: they arrive as environment variables at runtime
+# (Secrets Manager through ECS, or --env-file locally).
+
+FROM node:26-alpine AS base
+WORKDIR /app
+
+# Build: install everything, generate the Prisma client (postinstall) and compile.
+# OpenSSL lets the Prisma engines postinstall pick the right schema engine for Alpine.
+FROM base AS build
+RUN apk add --no-cache openssl
+COPY package.json package-lock.json prisma.config.ts ./
+COPY prisma/schema.prisma ./prisma/
+RUN npm ci
+COPY nest-cli.json tsconfig.json tsconfig.build.json ./
+COPY src ./src
+RUN npm run build
+
+# Production dependencies only. The Prisma client is compiled into dist/, so no scripts run.
+# --omit=optional drops the Prisma CLI and TypeScript, which @prisma/client lists as
+# optional peers (npm marks them devOptional, so --omit=dev alone keeps them).
+FROM base AS deps
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --omit=optional --ignore-scripts
+
+# Migrations: Prisma CLI, schema and migrations. Runs `prisma migrate deploy` and exits.
+# Use it with database credentials that may change the schema.
+FROM base AS migrate
+RUN apk add --no-cache openssl
+COPY --from=build /app/node_modules ./node_modules
+COPY package.json prisma.config.ts ./
+COPY prisma/schema.prisma ./prisma/
+COPY prisma/migrations ./prisma/migrations
+USER node
+ENTRYPOINT ["node_modules/.bin/prisma", "migrate", "deploy"]
+
+# API: only the compiled app and its production dependencies. No Prisma CLI.
+FROM base AS runtime
+ENV NODE_ENV=production
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+# Files stay owned by root; the app runs as the unprivileged node user.
+USER node
+EXPOSE 3000
+# node is PID 1 and receives SIGTERM; Nest's shutdown hooks close it cleanly.
+ENTRYPOINT ["node", "dist/main.js"]
