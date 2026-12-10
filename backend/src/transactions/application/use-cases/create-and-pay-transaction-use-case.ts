@@ -136,7 +136,7 @@ export class CreateAndPayTransactionUseCase {
       await this.deps.transactions.findByIdempotencyKey(idempotencyKey);
     if (!stored) return null;
     if (stored.requestFingerprint !== fingerprint)
-      return err({ code: 'IDEMPOTENCY_KEY_REUSED' });
+      return err({ code: 'IDEMPOTENCY_KEY_REUSED', transactionId: stored.id });
     return ok({ transaction: toTransactionView(stored), replayed: true });
   }
 
@@ -217,10 +217,13 @@ export class CreateAndPayTransactionUseCase {
       if (created.error.code === 'INSUFFICIENT_STOCK')
         return err(created.error);
       // A concurrent request with the same key won the insert: answer with its transaction.
-      return (
-        (await this.findReplay(input.idempotencyKey, fingerprint)) ??
-        err({ code: 'IDEMPOTENCY_KEY_REUSED' })
-      );
+      const replay = await this.findReplay(input.idempotencyKey, fingerprint);
+      // The insert only conflicts with a committed row, so the lookup cannot miss.
+      if (!replay)
+        throw new Error(
+          'Idempotency key conflict without a stored transaction',
+        );
+      return replay;
     }
     return andThenAsync(
       created.value.markPaymentAttempted(this.deps.clock.now()),

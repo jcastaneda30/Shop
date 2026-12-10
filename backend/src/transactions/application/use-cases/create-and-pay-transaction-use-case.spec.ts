@@ -113,8 +113,9 @@ describe('CreateAndPayTransactionUseCase', () => {
     await useCase.execute(input);
 
     expect(await useCase.execute({ ...input, quantity: 3 })).toEqual(
-      err({ code: 'IDEMPOTENCY_KEY_REUSED' }),
+      err({ code: 'IDEMPOTENCY_KEY_REUSED', transactionId: 'tx-1' }),
     );
+    expect(gateway.createdPayments).toHaveLength(1);
   });
 
   it.each([

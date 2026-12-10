@@ -30,6 +30,9 @@ const isRawAcceptance = (value: unknown): value is RawAcceptance =>
   typeof value.acceptance_token === 'string' &&
   typeof value.permalink === 'string';
 
+const PEM_PUBLIC_KEY =
+  /^-----BEGIN PUBLIC KEY-----\s+([A-Za-z0-9+/=\s]+?)\s*-----END PUBLIC KEY-----$/;
+
 export const PaymentGatewayMapper = {
   /** Reads `data.presigned_acceptance` and `data.presigned_personal_data_auth` of the merchant answer. */
   toAcceptanceTokens(body: unknown): AcceptanceTokens | null {
@@ -50,6 +53,22 @@ export const PaymentGatewayMapper = {
         permalink: personalData.permalink,
       },
     };
+  },
+
+  /**
+   * Reads `data.publicKey`. The gateway sends the PEM on one line, with spaces
+   * between the header, the body and the footer; this returns a standard PEM.
+   */
+  toTokenizationKey(body: unknown): string | null {
+    if (!isRecord(body) || !isRecord(body.data)) return null;
+    const { publicKey } = body.data;
+    if (typeof publicKey !== 'string') return null;
+    const match = PEM_PUBLIC_KEY.exec(publicKey.trim());
+    if (!match) return null;
+    const base64Body = match[1].replace(/\s+/g, '\n').trim();
+    return base64Body
+      ? `-----BEGIN PUBLIC KEY-----\n${base64Body}\n-----END PUBLIC KEY-----`
+      : null;
   },
 
   /** Reads `data.id` and `data.status` of a created payment. */

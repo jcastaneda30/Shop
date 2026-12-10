@@ -127,6 +127,81 @@ describe('PaymentGatewayAdapter', () => {
     });
   });
 
+  describe('getTokenizationKey', () => {
+    const body = (publicKey: unknown) => ({ data: { publicKey } });
+    const oneLine =
+      '-----BEGIN PUBLIC KEY----- MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A MIIBCgKCAQEAu1SU1LfV -----END PUBLIC KEY-----';
+    const normalized =
+      '-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A\nMIIBCgKCAQEAu1SU1LfV\n-----END PUBLIC KEY-----';
+
+    it('reads the key with the public key as bearer and normalizes the one-line PEM', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(200, body(oneLine)));
+
+      expect(await adapter.getTokenizationKey()).toEqual({
+        ok: true,
+        value: normalized,
+      });
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://api-sandbox.test/v1/tokens/keys/tokenization');
+      expect(init.headers).toMatchObject({
+        authorization: 'Bearer pub_test_KEY',
+      });
+    });
+
+    it('keeps a PEM that already has line breaks', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(200, body(normalized)));
+
+      expect(await adapter.getTokenizationKey()).toEqual({
+        ok: true,
+        value: normalized,
+      });
+    });
+
+    it.each([
+      [
+        'a server error',
+        () => fetchMock.mockResolvedValue(jsonResponse(500, {})),
+      ],
+      [
+        'a timeout',
+        () =>
+          fetchMock.mockRejectedValue(
+            new DOMException('timeout', 'TimeoutError'),
+          ),
+      ],
+      [
+        'a missing key',
+        () => fetchMock.mockResolvedValue(jsonResponse(200, { data: {} })),
+      ],
+      [
+        'a key that is not a PEM public key',
+        () => fetchMock.mockResolvedValue(jsonResponse(200, body('abc'))),
+      ],
+    ])('returns PAYMENT_GATEWAY_UNAVAILABLE on %s', async (_case, arrange) => {
+      arrange();
+
+      expect(await adapter.getTokenizationKey()).toEqual({
+        ok: false,
+        error: { code: 'PAYMENT_GATEWAY_UNAVAILABLE' },
+      });
+    });
+
+    it('keeps the key for 5 minutes', async () => {
+      fetchMock.mockImplementation(() =>
+        Promise.resolve(jsonResponse(200, body(oneLine))),
+      );
+
+      await adapter.getTokenizationKey();
+      now = new Date('2026-12-10T10:04:59Z');
+      await adapter.getTokenizationKey();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      now = new Date('2026-12-10T10:05:00Z');
+      await adapter.getTokenizationKey();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it('never logs keys or secrets', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(500, { error: 'boom' }));
     fetchMock.mockRejectedValueOnce(new Error('network down'));

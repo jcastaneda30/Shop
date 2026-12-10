@@ -31,7 +31,7 @@ The order matters. Do not change it.
 
 1. **Replay check:** look up `idempotencyKey`.
    - Found with the same fingerprint: return it, `replayed: true`.
-   - Found with a different fingerprint: `IDEMPOTENCY_KEY_REUSED`.
+   - Found with a different fingerprint: `IDEMPOTENCY_KEY_REUSED` with `transactionId` of the stored transaction.
 2. **Validate:**
    - `Quantity.create`.
    - Find the product (`PRODUCT_NOT_FOUND`).
@@ -134,7 +134,7 @@ Read from the gateway's docs. Check them in the sandbox.
   Using in-memory fakes for every port. One test per branch of [Order of operations](#order-of-operations):
   - Happy path: `201`, the gateway is called once with the amount from `calculatePurchase` and the stored customer email, and `externalPaymentId` is stored.
   - Replay with the same key and body: the stored transaction with `replayed: true`, and the gateway is not called.
-  - Same key with a different body: `IDEMPOTENCY_KEY_REUSED`.
+  - Same key with a different body: `IDEMPOTENCY_KEY_REUSED`, with `details.transactionId`; the gateway is not called.
   - Unknown product, unknown customer, invalid quantity: each error code, and no gateway call.
   - Not enough stock: `INSUFFICIENT_STOCK`, no transaction created, no gateway call.
   - Gateway rejects: the transaction is `ERROR` with the message, and `stockReleasedAt` stays null (the job handles it).
