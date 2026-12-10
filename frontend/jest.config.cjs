@@ -1,6 +1,6 @@
 /** @type {import('jest').Config} */
 module.exports = {
-  testEnvironment: 'jsdom',
+  testEnvironment: '<rootDir>/test/jsdom-environment.cjs',
   roots: ['<rootDir>/src'],
   setupFilesAfterEnv: ['<rootDir>/src/setupTests.ts'],
   transform: {
@@ -19,6 +19,7 @@ module.exports = {
     '!src/main.tsx',
     '!src/**/*.d.ts',
     '!src/setupTests.ts',
+    '!src/test/**',
   ],
   coverageReporters: ['text', 'text-summary', 'lcov'],
   coverageThreshold: {

@@ -1,10 +1,12 @@
-import { render, screen } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { screen } from '@testing-library/react';
+import { createTestStore } from '@/test/fakeApi';
+import { renderRoutes } from '@/test/render';
 import { createAppRouter, routes } from './router';
 
 function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<RouterProvider router={router} />);
+  const { store, api } = createTestStore();
+  api.listProducts.mockReturnValue(new Promise(() => undefined));
+  renderRoutes(routes, { path, store });
 }
 
 describe('routes', () => {
