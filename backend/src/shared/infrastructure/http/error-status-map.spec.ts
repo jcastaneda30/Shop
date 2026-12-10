@@ -5,6 +5,7 @@ describe('statusForCode', () => {
   it.each([
     ['VALIDATION_ERROR', HttpStatus.BAD_REQUEST],
     ['IDEMPOTENCY_KEY_REQUIRED', HttpStatus.BAD_REQUEST],
+    ['INVALID_QUANTITY', HttpStatus.BAD_REQUEST],
     ['PRODUCT_NOT_FOUND', HttpStatus.NOT_FOUND],
     ['CUSTOMER_NOT_FOUND', HttpStatus.NOT_FOUND],
     ['TRANSACTION_NOT_FOUND', HttpStatus.NOT_FOUND],
