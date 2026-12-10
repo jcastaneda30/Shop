@@ -20,6 +20,13 @@ export type FinalizeTransaction = {
   delivery: Delivery | null;
 };
 
+export type ExpiryCutoffs = {
+  /** PENDING transactions that expired before this moment, never sent to the gateway. */
+  now: Date;
+  /** Those whose payment was attempted (the gateway may have it) only if they expired before this. */
+  attemptedBefore: Date;
+};
+
 export const TRANSACTION_REPOSITORY = Symbol('TransactionRepository');
 
 export interface TransactionRepository {
@@ -39,4 +46,12 @@ export interface TransactionRepository {
   finalize(
     input: FinalizeTransaction,
   ): Promise<Result<Transaction, TransactionAlreadyFinalized>>;
+  /** PENDING transactions without a gateway payment ID that expired before the cutoffs, oldest first. */
+  findExpiredPending(
+    cutoffs: ExpiryCutoffs,
+    limit: number,
+  ): Promise<Transaction[]>;
+  findFailedWithUnreleasedStock(limit: number): Promise<Transaction[]>;
+  /** Returns the units to the product once: false if the stock was already released (another run won). */
+  releaseStock(transaction: Transaction, releasedAt: Date): Promise<boolean>;
 }

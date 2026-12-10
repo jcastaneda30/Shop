@@ -7,7 +7,11 @@ import { TransactionMapper } from './transaction-mapper';
 
 describe('PrismaTransactionRepository', () => {
   const tx = {
-    product: { updateMany: jest.fn(), findUnique: jest.fn() },
+    product: {
+      updateMany: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+    },
     transaction: {
       create: jest.fn(),
       findUnique: jest.fn(),
@@ -172,6 +176,35 @@ describe('PrismaTransactionRepository', () => {
         },
       });
       expect(tx.delivery.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('releaseStock', () => {
+    const releasedAt = new Date('2026-12-10T10:20:00Z');
+
+    it('marks the release and returns the units when it wins the conditional update', async () => {
+      tx.transaction.updateMany.mockResolvedValue({ count: 1 });
+
+      expect(await repository.releaseStock(pending, releasedAt)).toBe(true);
+      expect(tx.transaction.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: pending.id,
+          status: { in: ['DECLINED', 'VOIDED', 'ERROR'] },
+          stockReleasedAt: null,
+        },
+        data: { stockReleasedAt: releasedAt },
+      });
+      expect(tx.product.update).toHaveBeenCalledWith({
+        where: { id: pending.toProps().productId },
+        data: { stock: { increment: 2 } },
+      });
+    });
+
+    it('returns no units when the stock was already released', async () => {
+      tx.transaction.updateMany.mockResolvedValue({ count: 0 });
+
+      expect(await repository.releaseStock(pending, releasedAt)).toBe(false);
+      expect(tx.product.update).not.toHaveBeenCalled();
     });
   });
 });
