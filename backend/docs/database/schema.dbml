@@ -43,8 +43,8 @@ Table product_image {
   object_key varchar(300) [not null, note: 'Key in the images bucket; the URL is IMAGES_BASE_URL + key']
   alt_text varchar(200) [not null]
   position smallint [not null, default: 0, note: '0 = main image']
-  width smallint
-  height smallint
+  width smallint [not null]
+  height smallint [not null]
   created_at timestamptz [not null, default: `now()`]
 
   indexes {
