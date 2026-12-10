@@ -4,10 +4,11 @@ module.exports = {
   roots: ['<rootDir>/src'],
   setupFilesAfterEnv: ['<rootDir>/src/setupTests.ts'],
   transform: {
-    '^.+\\.(t|j)sx?$': 'babel-jest',
+    '^.+\\.([tj]sx?|mjs)$': 'babel-jest',
   },
-  // Some dependencies (shadcn's cn, lucide) ship as ES modules only.
-  transformIgnorePatterns: ['/node_modules/(?!(cn|lucide-react)/)'],
+  // Some dependencies ship as ES modules only: shadcn's cn, lucide, and react-router
+  // with its @remix-run and cookie-es dependencies.
+  transformIgnorePatterns: ['/node_modules/(?!(cn|lucide-react|react-router|@remix-run|cookie-es)/)'],
   moduleNameMapper: {
     '\\.(css|less|scss)$': 'identity-obj-proxy',
     '\\.(png|jpe?g|gif|webp|avif|svg)$': '<rootDir>/test/file-stub.cjs',

@@ -1,6 +1,6 @@
 # Frontend 01b — Store, persistence and router
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Build the app shell the feature tasks rely on:
 - the router;
@@ -32,7 +32,7 @@ None directly. The store's thunk extra argument carries the API client from [01a
 
 ## Steps
 
-- [ ] **Step 1: Router**
+- [x] **Step 1: Router**
 
   Install `react-router`. It is already in the stack of `frontend/AGENTS.md`, because the product list and the product page need their own URLs.
 
@@ -43,11 +43,11 @@ None directly. The store's thunk extra argument carries the API client from [01a
 
   The test renders each route with a memory router.
 
-- [ ] **Step 2: Store and typed hooks**
+- [x] **Step 2: Store and typed hooks**
 
   `configureStore` with `rootReducer` and `thunk.extraArgument = { api, cardTokenVault }`. Thunks get their dependencies from there, so tests inject fakes. Export `RootState`, `AppDispatch`, `useAppDispatch` and `useAppSelector`.
 
-- [ ] **Step 3: Checkout slice state**
+- [x] **Step 3: Checkout slice state**
 
   ```ts
   type CheckoutStep = 'idle' | 'form' | 'summary' | 'paying' | 'result';
@@ -67,7 +67,7 @@ None directly. The store's thunk extra argument carries the API client from [01a
 
   The token never goes in this state. `cardTokenVault` in the thunk's extra argument is a placeholder now (`get`, `set`, `clear`) and is implemented in [05](05-card-tokenization.md).
 
-- [ ] **Step 4: Persistence**
+- [x] **Step 4: Persistence**
 
   Tests first:
   - `selectPersistedState(state)` returns **only** the whitelisted fields from [What is stored where](README.md#what-is-stored-where).
@@ -78,13 +78,13 @@ None directly. The store's thunk extra argument carries the API client from [01a
   - a `store.subscribe` that writes `{ version: 1, checkout: ... }` to `localStorage['shop:v1']`, throttled to 500 ms;
   - `preloadedState` from `loadPersistedState`.
 
-- [ ] **Step 5: README**
+- [x] **Step 5: README**
 
   Add to `frontend/README.md`:
   - **State management:** the store tree (slices and their fields) and what is persisted and why.
   - **Folder structure.**
 
-- [ ] **Step 6: Verify and commit**
+- [x] **Step 6: Verify and commit**
 
   Run: `npm run lint && npm run typecheck && npm run build && npm run test:cov`.
 
@@ -99,6 +99,6 @@ None directly. The store's thunk extra argument carries the API client from [01a
 
 ## Done when
 
-- [ ] The README documents the Redux store structure.
-- [ ] `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:cov` (≥ 80 %) pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] The README documents the Redux store structure.
+- [x] `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:cov` (≥ 80 %) pass.
+- [x] The gateway's name does not appear in the repo.
