@@ -13,6 +13,7 @@ describe('PrismaTransactionRepository', () => {
       findUnique: jest.fn(),
       updateMany: jest.fn(),
     },
+    delivery: { create: jest.fn() },
   };
   const prisma = {
     ...tx,
@@ -112,5 +113,65 @@ describe('PrismaTransactionRepository', () => {
 
     expect((await repository.findById(pending.id))?.id).toBe(pending.id);
     expect(await repository.findByIdempotencyKey('nope')).toBeNull();
+  });
+
+  describe('finalize', () => {
+    const finalizedAt = new Date('2026-12-10T10:05:00Z');
+    const delivery = {
+      id: 'd1',
+      transactionId: pending.id,
+      status: 'PENDING' as const,
+      createdAt: finalizedAt,
+    };
+
+    it('updates only a PENDING transaction and creates its delivery in the same database transaction', async () => {
+      tx.transaction.updateMany.mockResolvedValue({ count: 1 });
+      tx.transaction.findUnique.mockResolvedValue(
+        transactionRecord({ status: 'APPROVED', delivery: { id: 'd1' } }),
+      );
+
+      const result = await repository.finalize({
+        transactionId: pending.id,
+        status: 'APPROVED',
+        statusMessage: null,
+        finalizedAt,
+        delivery,
+      });
+
+      expect(tx.transaction.updateMany).toHaveBeenCalledWith({
+        where: { id: pending.id, status: 'PENDING' },
+        data: { status: 'APPROVED', statusMessage: null, finalizedAt },
+      });
+      expect(tx.delivery.create).toHaveBeenCalledWith({
+        data: {
+          id: 'd1',
+          transactionId: pending.id,
+          status: 'PENDING',
+          createdAt: finalizedAt,
+        },
+      });
+      expect(result.ok && result.value.toProps().deliveryId).toBe('d1');
+    });
+
+    it('returns TRANSACTION_ALREADY_FINALIZED and creates nothing when it is no longer PENDING', async () => {
+      tx.transaction.updateMany.mockResolvedValue({ count: 0 });
+
+      const result = await repository.finalize({
+        transactionId: pending.id,
+        status: 'APPROVED',
+        statusMessage: null,
+        finalizedAt,
+        delivery,
+      });
+
+      expect(result).toEqual({
+        ok: false,
+        error: {
+          code: 'TRANSACTION_ALREADY_FINALIZED',
+          transactionId: pending.id,
+        },
+      });
+      expect(tx.delivery.create).not.toHaveBeenCalled();
+    });
   });
 });

@@ -142,6 +142,17 @@ export class Transaction {
     });
   }
 
+  /** Applies the gateway's status. PENDING keeps the transaction as it is; a final status is applied once. */
+  finalize(
+    status: TransactionStatus,
+    statusMessage: string | null,
+    now: Date,
+  ): Result<Transaction, TransactionAlreadyFinalized> {
+    if (this.isFinal()) return this.alreadyFinalized();
+    if (status === 'PENDING') return ok(this);
+    return this.change({ status, statusMessage, finalizedAt: now });
+  }
+
   private change(
     changes: Partial<TransactionProps>,
   ): Result<Transaction, TransactionAlreadyFinalized> {

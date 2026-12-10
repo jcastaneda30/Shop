@@ -4,8 +4,14 @@ import { err, ok, type Result } from '../../../shared/domain/result';
 import { isUniqueViolation } from '../../../shared/infrastructure/prisma/prisma-errors';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type { Transaction } from '../../domain/entities/transaction';
-import type { DuplicateIdempotencyKey } from '../../domain/errors/transaction-errors';
-import type { TransactionRepository } from '../../domain/ports/transaction-repository';
+import type {
+  DuplicateIdempotencyKey,
+  TransactionAlreadyFinalized,
+} from '../../domain/errors/transaction-errors';
+import type {
+  FinalizeTransaction,
+  TransactionRepository,
+} from '../../domain/ports/transaction-repository';
 import type { TransactionStatus } from '../../domain/value-objects/transaction-status';
 import { TRANSACTION_INCLUDE, TransactionMapper } from './transaction-mapper';
 
@@ -84,5 +90,44 @@ export class PrismaTransactionRepository implements TransactionRepository {
       },
     });
     return count === 1;
+  }
+
+  async finalize(
+    input: FinalizeTransaction,
+  ): Promise<Result<Transaction, TransactionAlreadyFinalized>> {
+    return this.prisma.$transaction(async (tx) => {
+      // Conditional on PENDING: a status synced twice (polling and webhook) changes once.
+      const { count } = await tx.transaction.updateMany({
+        where: { id: input.transactionId, status: 'PENDING' },
+        data: {
+          status: input.status,
+          statusMessage: input.statusMessage,
+          finalizedAt: input.finalizedAt,
+        },
+      });
+      if (count === 0) {
+        return err<TransactionAlreadyFinalized>({
+          code: 'TRANSACTION_ALREADY_FINALIZED',
+          transactionId: input.transactionId,
+        });
+      }
+      // The stock is not touched: it stays reserved for APPROVED, and UC-12 returns it otherwise.
+      if (input.delivery) {
+        await tx.delivery.create({
+          data: {
+            id: input.delivery.id,
+            transactionId: input.delivery.transactionId,
+            status: input.delivery.status,
+            createdAt: input.delivery.createdAt,
+          },
+        });
+      }
+      const record = await tx.transaction.findUnique({
+        where: { id: input.transactionId },
+        include: TRANSACTION_INCLUDE,
+      });
+      // The row was just updated inside this database transaction, so it exists.
+      return ok(TransactionMapper.toDomain(record!));
+    });
   }
 }
