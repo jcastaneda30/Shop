@@ -23,11 +23,32 @@ npm run dev
 
 Only variables prefixed with `VITE_` reach the browser bundle, so they must never hold secrets.
 
+## Running against fixtures
+
+The fixtures server answers every endpoint of the [API contract](../docs/plans/api-contract.md) from the contract fixtures, so every screen can be checked in the browser without the backend. It is a development tool (`dev/fixtures-server.mjs`, Node only, no dependencies): it is not part of the bundle or of the coverage.
+
+```bash
+npm run dev:fixtures
+# in another terminal
+VITE_API_URL=http://localhost:3001 VITE_PAYMENT_GATEWAY_URL=http://localhost:3001/gateway npm run dev
+```
+
+Scripted behavior:
+
+| Case | Behavior |
+|---|---|
+| Catalog | 20 products in two pages; "Vintage Camera" has no stock, "Desk Lamp" has no images, "Wireless Headphones" has 6 images |
+| Quantity above 5, or above the stock | `409 INSUFFICIENT_STOCK` on the quote and on `POST /transactions` |
+| `POST /transactions` | `201 PENDING`; the same `Idempotency-Key` returns `200` with the same transaction |
+| `GET /transactions/:id` | Final on the 3rd call: `APPROVED`, or `DECLINED` for a card ending in `1111` |
+| `/gateway/*` | Imitates the payment gateway's tokenization: serves an RSA key and returns a token for an encrypted VISA or MasterCard |
+
 ## Scripts
 
 | Script | Description |
 |---|---|
 | `npm run dev` | Start the Vite dev server |
+| `npm run dev:fixtures` | Start the fixtures server on port 3001 |
 | `npm run build` | Type-check (`tsc -b`) and build to `dist/` |
 | `npm run typecheck` | Type-check the app, the tests and the Vite config |
 | `npm run preview` | Serve the production build locally |
