@@ -3,10 +3,14 @@ import type { Transaction } from '../../src/transactions/domain/entities/transac
 import type { Delivery } from '../../src/deliveries/domain/entities/delivery';
 import { Transaction as TransactionEntity } from '../../src/transactions/domain/entities/transaction';
 import type {
+  ExpiryCutoffs,
   FinalizeTransaction,
   TransactionRepository,
 } from '../../src/transactions/domain/ports/transaction-repository';
-import type { TransactionStatus } from '../../src/transactions/domain/value-objects/transaction-status';
+import {
+  FAILED_STATUSES,
+  type TransactionStatus,
+} from '../../src/transactions/domain/value-objects/transaction-status';
 
 /** Fake of TransactionRepository. It keeps its own stock per product to emulate the atomic reservation. */
 export class InMemoryTransactionRepository implements TransactionRepository {
@@ -80,5 +84,48 @@ export class InMemoryTransactionRepository implements TransactionRepository {
     });
     this.transactions.set(finalized.id, finalized);
     return Promise.resolve(ok(finalized));
+  }
+
+  findExpiredPending({ now, attemptedBefore }: ExpiryCutoffs, limit: number) {
+    const expired = [...this.transactions.values()]
+      .map((transaction) => transaction.toProps())
+      .filter(
+        (props) =>
+          props.status === 'PENDING' &&
+          props.externalPaymentId === null &&
+          props.expiresAt < now &&
+          (props.paymentAttemptedAt === null ||
+            props.expiresAt < attemptedBefore),
+      )
+      .sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime())
+      .slice(0, limit)
+      .map((props) => this.transactions.get(props.id) as Transaction);
+    return Promise.resolve(expired);
+  }
+
+  findFailedWithUnreleasedStock(limit: number) {
+    const failed = [...this.transactions.values()]
+      .filter(
+        (transaction) =>
+          (FAILED_STATUSES as readonly string[]).includes(transaction.status) &&
+          transaction.toProps().stockReleasedAt === null,
+      )
+      .slice(0, limit);
+    return Promise.resolve(failed);
+  }
+
+  releaseStock(transaction: Transaction, releasedAt: Date) {
+    const stored = this.transactions.get(transaction.id)?.toProps();
+    if (!stored || stored.stockReleasedAt !== null)
+      return Promise.resolve(false);
+    this.transactions.set(
+      stored.id,
+      TransactionEntity.restore({ ...stored, stockReleasedAt: releasedAt }),
+    );
+    this.stock.set(
+      stored.productId,
+      (this.stock.get(stored.productId) ?? 0) + stored.quantity,
+    );
+    return Promise.resolve(true);
   }
 }

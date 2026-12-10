@@ -9,10 +9,14 @@ import type {
   TransactionAlreadyFinalized,
 } from '../../domain/errors/transaction-errors';
 import type {
+  ExpiryCutoffs,
   FinalizeTransaction,
   TransactionRepository,
 } from '../../domain/ports/transaction-repository';
-import type { TransactionStatus } from '../../domain/value-objects/transaction-status';
+import {
+  FAILED_STATUSES,
+  type TransactionStatus,
+} from '../../domain/value-objects/transaction-status';
 import { TRANSACTION_INCLUDE, TransactionMapper } from './transaction-mapper';
 
 @Injectable()
@@ -136,6 +140,61 @@ export class PrismaTransactionRepository implements TransactionRepository {
       });
       // The row was just updated inside this database transaction, so it exists.
       return ok(TransactionMapper.toDomain(record!));
+    });
+  }
+
+  async findExpiredPending(
+    { now, attemptedBefore }: ExpiryCutoffs,
+    limit: number,
+  ): Promise<Transaction[]> {
+    const records = await this.prisma.transaction.findMany({
+      where: {
+        status: 'PENDING',
+        externalPaymentId: null,
+        expiresAt: { lt: now },
+        OR: [
+          { paymentAttemptedAt: null },
+          { expiresAt: { lt: attemptedBefore } },
+        ],
+      },
+      orderBy: { expiresAt: 'asc' },
+      take: limit,
+      include: TRANSACTION_INCLUDE,
+    });
+    return records.map((record) => TransactionMapper.toDomain(record));
+  }
+
+  async findFailedWithUnreleasedStock(limit: number): Promise<Transaction[]> {
+    // Served by the partial index transaction_unreleased_failed_idx.
+    const records = await this.prisma.transaction.findMany({
+      where: { status: { in: [...FAILED_STATUSES] }, stockReleasedAt: null },
+      take: limit,
+      include: TRANSACTION_INCLUDE,
+    });
+    return records.map((record) => TransactionMapper.toDomain(record));
+  }
+
+  async releaseStock(
+    transaction: Transaction,
+    releasedAt: Date,
+  ): Promise<boolean> {
+    const { id, productId, quantity } = transaction.toProps();
+    return this.prisma.$transaction(async (tx) => {
+      // Conditional on stockReleasedAt being null: of several concurrent runs, only one returns the units.
+      const { count } = await tx.transaction.updateMany({
+        where: {
+          id,
+          status: { in: [...FAILED_STATUSES] },
+          stockReleasedAt: null,
+        },
+        data: { stockReleasedAt: releasedAt },
+      });
+      if (count === 0) return false;
+      await tx.product.update({
+        where: { id: productId },
+        data: { stock: { increment: quantity } },
+      });
+      return true;
     });
   }
 }
