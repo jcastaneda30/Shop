@@ -23,6 +23,7 @@ type ShippingField = Exclude<keyof ShippingAddressDraft, 'country'>;
 
 const emptyCard: CardFields = { number: '', expiry: '', cvc: '', holder: '' };
 const INVALID_VALUE_MESSAGE = 'Check this value';
+const TOKENIZATION_ERROR_MESSAGE = 'We could not verify your card. Check the data or try another card.';
 export const SUBMIT_ERROR_MESSAGE = 'We could not save your details. Please try again.';
 
 function without<Fields>(errors: FieldErrors<Fields>, field: keyof Fields): FieldErrors<Fields> {
@@ -110,8 +111,15 @@ export function useCheckoutForm() {
 
     const result = await dispatch(registerCustomer());
     if (registerCustomer.fulfilled.match(result)) {
-      await tokenizeCard(card);
-      setCard(emptyCard);
+      try {
+        await tokenizeCard(card);
+      } catch {
+        // Never log the error: it could echo the request. The user gets a generic message.
+        setSubmitError(TOKENIZATION_ERROR_MESSAGE);
+      } finally {
+        // Card fields are cleared as soon as tokenization ends, whether it succeeded or failed.
+        setCard(emptyCard);
+      }
       return;
     }
     // A skipped duplicate submit has no payload: the first request is still running.
