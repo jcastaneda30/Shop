@@ -4,6 +4,7 @@ import { useAppDispatch } from '@/app/hooks';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { CheckoutModal } from '@/features/checkout/CheckoutModal';
 import { startCheckout } from '@/features/checkout/checkoutSlice';
 import { formatMoney } from '@/lib/formatMoney';
 import { ProductGallery } from './ProductGallery';
@@ -81,6 +82,7 @@ export function ProductPage() {
           onPay={() => dispatch(startCheckout({ productId: product.id, quantity: chosenQuantity }))}
         />
       </div>
+      <CheckoutModal />
     </article>
   );
 }

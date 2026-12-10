@@ -26,9 +26,9 @@ export type CheckoutState = {
   registration: { status: AsyncStatus; error: SerializableError | null };
 };
 
-const emptyCustomer: CustomerDraft = { fullName: '', email: '', phone: '' };
+export const emptyCustomer: CustomerDraft = { fullName: '', email: '', phone: '' };
 
-const emptyShippingAddress: ShippingAddressDraft = {
+export const emptyShippingAddress: ShippingAddressDraft = {
   recipientName: '',
   recipientPhone: '',
   addressLine1: '',
