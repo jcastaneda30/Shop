@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import type { SerializableError } from '@/lib/asyncState';
+import { classifyPaymentError, PAYMENT_IN_PROGRESS_MESSAGE } from '@/lib/paymentErrors';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { Backdrop } from '@/components/Backdrop';
 import { Button } from '@/components/ui/button';
@@ -54,10 +55,17 @@ function PayError({ error, onChangeQuantity, onRetry }: {
       </div>
     );
   }
+  const errorClass = classifyPaymentError(error.code);
   return (
     <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-destructive/40 p-3">
-      <p>{error.code === 'NETWORK_ERROR' ? 'We could not reach the server. Your payment may not have gone through.' : error.message}</p>
-      {error.code === 'NETWORK_ERROR' && <Button variant="outline" onClick={onRetry}>Retry</Button>}
+      <p>
+        {errorClass === 'in-progress'
+          ? PAYMENT_IN_PROGRESS_MESSAGE
+          : errorClass === 'retryable'
+            ? 'We could not confirm your payment. Retry to try again without paying twice.'
+            : error.message}
+      </p>
+      {errorClass === 'retryable' && <Button variant="outline" onClick={onRetry}>Retry</Button>}
     </div>
   );
 }
@@ -101,15 +109,14 @@ export function SummaryBackdrop() {
 
   const acceptance = config.data?.acceptance;
   const payError = payment.status === 'failed' ? payment.error : null;
-  const isNetworkError = payError?.code === 'NETWORK_ERROR';
-  // After an answer from the backend the token is gone: only editing the details can continue.
+  // Only an unknown outcome keeps the token; after any other answer it is gone.
   const canPay =
     quote.status === 'succeeded' &&
     acceptedTerms.endUserPolicy &&
     acceptedTerms.personalDataAuth &&
     config.data !== null &&
     payment.status !== 'loading' &&
-    (!payError || isNetworkError) &&
+    (!payError || classifyPaymentError(payError.code) === 'retryable') &&
     !isPaying;
   const pay = () => void dispatch(payTransaction());
   const image = product?.images[0];

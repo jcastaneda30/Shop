@@ -56,6 +56,31 @@ async function acceptAndGetPay() {
 }
 
 describe('SummaryBackdrop payment', () => {
+  it('offers a retry after a 500', async () => {
+    const { api } = renderSummary();
+    api.createTransaction.mockResolvedValue(fail({ code: 'INTERNAL_ERROR', status: 500 }));
+    const { summary, pay } = await acceptAndGetPay();
+
+    await userEvent.click(pay);
+
+    expect(await within(summary).findByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(within(summary).getByRole('button', { name: 'Pay' })).toBeEnabled();
+  });
+
+  it('blocks Pay and explains when a payment for this purchase is already in progress', async () => {
+    const { api } = renderSummary();
+    api.createTransaction.mockResolvedValue(fail({ code: 'IDEMPOTENCY_KEY_REUSED', status: 409 }));
+    const { summary, pay } = await acceptAndGetPay();
+
+    await userEvent.click(pay);
+
+    expect(
+      await within(summary).findByText('A payment for this purchase is already in progress. Please wait a moment before trying again.'),
+    ).toBeInTheDocument();
+    expect(within(summary).getByRole('button', { name: 'Pay' })).toBeDisabled();
+    expect(within(summary).queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
   it('keeps Pay disabled without the acceptance tokens', async () => {
     renderSummary({ config: { status: 'failed', data: null, error: { code: 'X', message: 'x' }, requestId: null } });
 
@@ -129,7 +154,7 @@ describe('SummaryBackdrop payment', () => {
 
   it('shows the message of any other error and keeps Pay disabled', async () => {
     const { api } = renderSummary();
-    api.createTransaction.mockResolvedValue(fail({ code: 'PAYMENT_FAILED', status: 422, message: 'Card refused' }));
+    api.createTransaction.mockResolvedValue(fail({ code: 'VALIDATION_ERROR', status: 422, message: 'Card refused' }));
     const { summary, pay } = await acceptAndGetPay();
 
     await userEvent.click(pay);

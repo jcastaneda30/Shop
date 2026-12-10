@@ -154,6 +154,42 @@ describe('payTransaction', () => {
   });
 });
 
+describe('payTransaction error classes', () => {
+  it('keeps the key and the token after a 500 and retries with both', async () => {
+    const { store, api, vault } = setup();
+    api.createTransaction.mockResolvedValueOnce(fail({ code: 'INTERNAL_ERROR', status: 500 }));
+    api.createTransaction.mockResolvedValueOnce(ok(pendingTransactionFixture, 201));
+
+    await store.dispatch(payTransaction());
+    expect(vault.get()).toBe('tok_secret_1');
+    expect(store.getState().checkout.idempotencyKey).toBe('key-1');
+
+    await store.dispatch(payTransaction());
+
+    expect(api.createTransaction.mock.calls[1][1]).toBe('key-1');
+    expect(api.createTransaction.mock.calls[1][0].payment.cardToken).toBe('tok_secret_1');
+  });
+
+  it('keeps the key for an unknown code', async () => {
+    const { store, api } = setup();
+    api.createTransaction.mockResolvedValue(fail({ code: 'SOMETHING_NEW', status: 418 }));
+
+    await store.dispatch(payTransaction());
+
+    expect(store.getState().checkout.idempotencyKey).toBe('key-1');
+  });
+
+  it('keeps the key but clears the token when the key was reused with another body', async () => {
+    const { store, api, vault } = setup();
+    api.createTransaction.mockResolvedValue(fail({ code: 'IDEMPOTENCY_KEY_REUSED', status: 409 }));
+
+    await store.dispatch(payTransaction());
+
+    expect(store.getState().checkout.idempotencyKey).toBe('key-1');
+    expect(vault.get()).toBeNull();
+  });
+});
+
 describe('idempotency key lifetime', () => {
   it('is dropped when a new checkout starts or the checkout is reset', () => {
     const { store } = setup();

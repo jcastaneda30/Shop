@@ -1,6 +1,7 @@
 import { createAppAsyncThunk } from '@/app/hooks';
 import type { CardFields } from '@/lib/cardValidation';
 import { toShippingAddress, trimCustomer } from '@/lib/formValidation';
+import { classifyPaymentError } from '@/lib/paymentErrors';
 import { isFinalStatus } from '@/lib/transactionStatus';
 import type { TransactionSnapshot } from './checkoutSlice';
 import type { CheckoutConfig, CustomerInput, Quote } from '@/services/apiTypes';
@@ -146,8 +147,8 @@ export const payTransaction = createAppAsyncThunk<TransactionSnapshot, void>(
       return { id: result.data.id, status: result.data.status };
     }
     const { code, message, details } = result.error;
-    // After a network error the request may not have arrived: keep the token for the retry.
-    if (code !== 'NETWORK_ERROR') extra.cardTokenVault.clear();
+    // When the outcome is unknown the request may not have arrived: keep the token for the retry.
+    if (classifyPaymentError(code) !== 'retryable') extra.cardTokenVault.clear();
     return rejectWithValue({ code, message, ...(details ? { details } : {}) });
   },
   {

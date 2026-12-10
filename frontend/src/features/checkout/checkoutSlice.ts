@@ -1,6 +1,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { AsyncStatus, SerializableError } from '@/lib/asyncState';
 import type { CustomerDraft, ShippingAddressDraft } from '@/lib/formValidation';
+import { classifyPaymentError } from '@/lib/paymentErrors';
 import { isFinalStatus } from '@/lib/transactionStatus';
 import type { CheckoutConfig, CustomerInput, Quote, TransactionStatus } from '@/services/apiTypes';
 import { fetchCheckoutConfig, fetchQuote, payTransaction, registerCustomer, tokenizeCard } from './checkoutThunks';
@@ -208,9 +209,8 @@ const checkoutSlice = createSlice({
           return;
         }
         state.payment = { status: 'failed', error };
-        // Only a network error leaves the outcome unknown (and keeps the token for the retry);
-        // any answer from the backend settles this attempt, so the next payment is a new one.
-        if (error.code !== 'NETWORK_ERROR') state.idempotencyKey = null;
+        // Only an answer that stored nothing ends the attempt; otherwise the retry reuses the key.
+        if (classifyPaymentError(error.code) === 'settled') state.idempotencyKey = null;
       })
       .addCase(tokenizeCard.pending, (state) => {
         state.tokenization = { status: 'loading', error: null, card: null };
