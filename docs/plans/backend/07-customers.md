@@ -38,21 +38,21 @@ The app has no login: the email identifies the guest customer.
 
 ## Steps
 
-- [ ] **Step 1: Value objects and entity**
+- [x] **Step 1: Value objects and entity**
 
   Tests first:
   - `Email.create`: trims, lowercases, validates the format and the 254 limit.
   - `Phone.create`: matches `^\+?\d{7,19}$`.
   - `Customer.create` and `customer.updateContact(fullName, phone)`.
 
-- [ ] **Step 2: Masking**
+- [x] **Step 2: Masking**
 
   - `maskEmail('jane@example.com')` → `j***@example.com`.
   - `maskPhone('+573001234567')` → `*******4567` (every character but the last 4 becomes `*`).
 
   Test edge cases: one-letter local part, short phones.
 
-- [ ] **Step 3: Port**
+- [x] **Step 3: Port**
 
   ```ts
   export interface CustomerRepository {
@@ -61,7 +61,7 @@ The app has no login: the email identifies the guest customer.
   }
   ```
 
-- [ ] **Step 4: Failing use case tests**
+- [x] **Step 4: Failing use case tests**
 
   `RegisterCustomerUseCase`:
   - A new email returns `{ customer, created: true }`.
@@ -70,9 +70,9 @@ The app has no login: the email identifies the guest customer.
 
   `GetCustomerUseCase`: found, and `CUSTOMER_NOT_FOUND`.
 
-- [ ] **Step 5: Implement the use cases**
+- [x] **Step 5: Implement the use cases**
 
-- [ ] **Step 6: Prisma adapter**
+- [x] **Step 6: Prisma adapter**
 
   `upsertByEmail`:
   - Uses `prisma.customer.upsert({ where: { email }, create, update: { fullName, phone } })`.
@@ -81,13 +81,13 @@ The app has no login: the email identifies the guest customer.
 
   Specs cover create, update and the `P2002` retry with a mocked Prisma.
 
-- [ ] **Step 7: Controller**
+- [x] **Step 7: Controller**
 
   - `POST /customers` with `CreateCustomerRequestDto`. It answers 201 or 200 depending on `created`: use `@Res({ passthrough: true })` to set the status.
   - `GET /customers/:id` with `ParseUUIDPipe`.
   - Both map the output to `CustomerResponseDto` with masked data.
 
-- [ ] **Step 8: E2E**
+- [x] **Step 8: E2E**
 
   - The first POST returns 201 and the masked body.
   - The same email in another case (`JANE@example.com`) returns 200 with the same ID and the new name.
@@ -95,7 +95,7 @@ The app has no login: the email identifies the guest customer.
   - An extra field returns 400.
   - `GET /customers/:id` returns 200, an unknown ID 404, and a malformed one 400.
 
-- [ ] **Step 9: Verify and commit**
+- [x] **Step 9: Verify and commit**
 
   Run: `npm run lint && npm run build && npm run test:cov && npm run test:e2e`.
 
@@ -111,6 +111,6 @@ The app has no login: the email identifies the guest customer.
 
 ## Done when
 
-- [ ] The customer has its own port and Prisma adapter, and `CUSTOMER_REPOSITORY` is exported for the transactions module.
-- [ ] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] The customer has its own port and Prisma adapter, and `CUSTOMER_REPOSITORY` is exported for the transactions module.
+- [x] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
+- [x] The gateway's name does not appear in the repo.

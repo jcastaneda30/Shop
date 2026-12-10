@@ -9,6 +9,7 @@ export const ERROR_STATUS: Record<string, HttpStatus> = {
   IDEMPOTENCY_KEY_REQUIRED: HttpStatus.BAD_REQUEST,
   // Domain-level twin of VALIDATION_ERROR; the DTO normally rejects it first.
   INVALID_QUANTITY: HttpStatus.BAD_REQUEST,
+  INVALID_CUSTOMER: HttpStatus.BAD_REQUEST,
   NOT_FOUND: HttpStatus.NOT_FOUND,
   PRODUCT_NOT_FOUND: HttpStatus.NOT_FOUND,
   CUSTOMER_NOT_FOUND: HttpStatus.NOT_FOUND,
@@ -23,6 +24,7 @@ export const ERROR_STATUS: Record<string, HttpStatus> = {
 
 const ERROR_MESSAGE: Record<string, string> = {
   INVALID_QUANTITY: 'The quantity is invalid.',
+  INVALID_CUSTOMER: 'The customer data is invalid.',
   VALIDATION_ERROR: 'The request is invalid.',
   IDEMPOTENCY_KEY_REQUIRED:
     'A valid Idempotency-Key header (UUID v4) is required.',
