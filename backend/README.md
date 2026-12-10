@@ -2,7 +2,7 @@
 
 REST API for the Shop checkout: products, stock, customers, transactions and deliveries.
 
-- **Stack:** TypeScript, NestJS 12, PostgreSQL, Jest
+- **Stack:** TypeScript, NestJS 12, PostgreSQL with Prisma, Jest
 - **Architecture:** Hexagonal (Ports & Adapters) with Railway Oriented Programming for use cases
 
 ## Requirements
@@ -24,10 +24,15 @@ PostgreSQL uses host port 5433 so it does not clash with a PostgreSQL installed 
 
 ```bash
 docker compose up -d
-cp .env.example .env
-npm ci
+cp .env.example .env        # then set the sandbox keys of the payment gateway
+npm ci                      # also generates the Prisma client
+npx prisma migrate dev      # applies the migrations
+npx prisma db seed          # 20 dummy products; safe to run again
+npm run seed:images         # uploads prisma/seed-images to the bucket
 npm run start:dev
 ```
+
+The app refuses to start when an env var is missing or invalid, and lists every problem at once. The payment gateway URL must be the sandbox.
 
 The API listens on `PORT` (default `3000`). `GET /health` returns `{ "status": "ok" }`.
 
@@ -47,7 +52,7 @@ The API listens on `PORT` (default `3000`). `GET /health` returns `{ "status": "
 
 ## Data model
 
-PostgreSQL schema with the tables `customer`, `address`, `product`, `product_image`, `transaction` and `delivery`. Stock is reserved while a transaction is `PENDING` and returned if the payment fails or expires.
+PostgreSQL schema, managed with Prisma (`prisma/schema.prisma`, migrations in `prisma/migrations/`), with the tables `customer`, `product`, `product_image`, `transaction` and `delivery`. Stock is reserved when a transaction is created and returned by the stock release job if the payment fails or expires.
 
 - Diagram, tables, enums and business rules: [docs/database/README.md](docs/database/README.md)
 - Schema source ([dbdiagram.io](https://dbdiagram.io)): [docs/database/schema.dbml](docs/database/schema.dbml)
