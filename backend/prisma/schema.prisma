@@ -62,8 +62,8 @@ model ProductImage {
   objectKey String   @map("object_key") @db.VarChar(300)
   altText   String   @map("alt_text") @db.VarChar(200)
   position  Int      @default(0) @db.SmallInt
-  width     Int?     @db.SmallInt
-  height    Int?     @db.SmallInt
+  width     Int      @db.SmallInt
+  height    Int      @db.SmallInt
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   product   Product  @relation(fields: [productId], references: [id])
 

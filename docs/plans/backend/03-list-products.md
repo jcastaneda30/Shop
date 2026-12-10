@@ -32,7 +32,7 @@
 
 ## Steps
 
-- [ ] **Step 1: Product entity**
+- [x] **Step 1: Product entity**
 
   Test, then implement, `Product.create(props): Result<Product, ProductError>` with these invariants:
   - the name is not empty;
@@ -42,7 +42,7 @@
 
   Expose `mainImage()`, returning the image at position 0 or `null`.
 
-- [ ] **Step 2: Ports**
+- [x] **Step 2: Ports**
 
   ```ts
   export interface ProductRepository {
@@ -52,7 +52,7 @@
   export interface ImageUrlBuilder { build(objectKey: string): string }
   ```
 
-- [ ] **Step 3: Failing use case test**
+- [x] **Step 3: Failing use case test**
 
   `list-products-use-case.spec.ts`, with `InMemoryProductRepository` and a fake `ImageUrlBuilder`:
   - returns page 1 with 15 items and the right `totalPages` when there are 20 products;
@@ -63,11 +63,11 @@
 
   Run: `npm test -- list-products`. Expected: FAIL.
 
-- [ ] **Step 4: Implement the use case**
+- [x] **Step 4: Implement the use case**
 
   `execute({ page, search }): Promise<Result<ProductPage, never>>`. The page size is the constant `PRODUCTS_PAGE_SIZE = 15`. Run the test. Expected: PASS.
 
-- [ ] **Step 5: Prisma adapter and mapper**
+- [x] **Step 5: Prisma adapter and mapper**
 
   - `PrismaProductRepository.findPage` runs `findMany` and `count` in one `$transaction([...])`:
     - `where: { isActive: true, name: { contains: search, mode: 'insensitive' } }`,
@@ -77,11 +77,11 @@
 
   Specs use a mocked `PrismaService` and check the query arguments, with and without `search`.
 
-- [ ] **Step 6: Image URL builder**
+- [x] **Step 6: Image URL builder**
 
   `CdnImageUrlBuilder` joins `IMAGES_BASE_URL` and the object key, avoiding double slashes. Spec it.
 
-- [ ] **Step 7: DTOs, controller and module**
+- [x] **Step 7: DTOs, controller and module**
 
   - `ListProductsQueryDto` as in the contract.
   - Response DTOs with `@ApiProperty` (Swagger is wired in [13](13-quality-and-security.md); the decorators can be added now).
@@ -90,7 +90,7 @@
 
   The controller spec mocks the use case and checks the mapping.
 
-- [ ] **Step 8: E2E test**
+- [x] **Step 8: E2E test**
 
   `test/products.e2e-spec.ts` runs against the seeded local database. Use a separate `DATABASE_URL` for tests; document it in the README.
   - `GET /products` returns 200 with 15 items and `totalPages: 2`.
@@ -99,7 +99,7 @@
   - `?search=zzz` returns 200 and `[]`.
   - `?page=0` and `?page=abc` return 400 `VALIDATION_ERROR`.
 
-- [ ] **Step 9: Verify and commit**
+- [x] **Step 9: Verify and commit**
 
   Run: `npm run lint && npm run build && npm run test:cov && npm run test:e2e`.
 
@@ -111,11 +111,11 @@
 ## Risk tests
 
 - Inactive products never appear.
-- Characters such as `%` and `_` in `search` are searched for literally, not used as wildcards. Prisma's `contains` escapes them; add a test that proves it.
+- Characters such as `%` and `_` in `search` are searched for literally, not used as wildcards. Prisma's `contains` does **not** escape them (checked with Prisma 7), so the repository escapes `%`, `_` and `\` itself; a unit test and an e2e test prove it.
 
 ## Done when
 
-- [ ] No Prisma or Nest import exists in `src/products/domain` or `src/products/application`.
-- [ ] The response matches the contract exactly, field by field.
-- [ ] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] No Prisma or Nest import exists in `src/products/domain` or `src/products/application`.
+- [x] The response matches the contract exactly, field by field.
+- [x] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
+- [x] The gateway's name does not appear in the repo.
