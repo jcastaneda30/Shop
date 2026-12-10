@@ -311,7 +311,10 @@ async function handle(request, response) {
 
   // GET /checkout/config
   if (method === 'GET' && url.pathname === '/checkout/config') {
-    return send(response, 200, checkoutConfigFixture);
+    // FIXTURES_GATEWAY_PUBLIC_KEY lets a manual check tokenize against the real sandbox
+    // (with VITE_PAYMENT_GATEWAY_URL pointing at it) instead of the imitation under /gateway.
+    const publicKey = process.env.FIXTURES_GATEWAY_PUBLIC_KEY ?? checkoutConfigFixture.publicKey;
+    return send(response, 200, { ...checkoutConfigFixture, publicKey });
   }
 
   // POST /customers
