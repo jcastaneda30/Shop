@@ -101,6 +101,7 @@ describe('isCheckoutConfig', () => {
 
   it.each([
     ['publicKey missing', without(checkoutConfigFixture, 'publicKey')],
+    ['tokenizationKey missing', without(checkoutConfigFixture, 'tokenizationKey')],
     ['acceptance missing', without(checkoutConfigFixture, 'acceptance')],
     [
       'a document without permalink',

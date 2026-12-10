@@ -107,6 +107,7 @@ export function isCheckoutConfig(value: unknown): value is CheckoutConfig {
   return (
     isRecord(value) &&
     isString(value.publicKey) &&
+    isString(value.tokenizationKey) &&
     value.currency === 'COP' &&
     hasIntegers(value, ['baseFeeInCents', 'deliveryFeeInCents']) &&
     isRecord(value.acceptance) &&
