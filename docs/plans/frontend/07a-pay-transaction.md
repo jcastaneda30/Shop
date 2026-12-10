@@ -1,6 +1,6 @@
 # Frontend 07a — FE-06 Pay transaction
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** The pay button sends one `POST /transactions` with the card token, the acceptance tokens and the idempotency key, and stores the transaction it gets back. A double click never sends a second payment. Polling the status comes in [07b](07b-poll-transaction.md).
 
@@ -25,7 +25,7 @@
 
 ## Steps
 
-- [ ] **Step 1: Pay thunk**
+- [x] **Step 1: Pay thunk**
 
   `payTransaction()`:
   1. **Guard:** if `payment.status === 'loading'`, or `checkout.transaction` exists and is not final, do nothing. Use the thunk's `condition` option.
@@ -44,14 +44,14 @@
      | `NETWORK_ERROR` | "Retry", which re-sends with the **same** idempotency key and the same token |
      | Anything else | The message, and "Edit details" |
 
-- [ ] **Step 2: Progress UI**
+- [x] **Step 2: Progress UI**
 
   While `paying`:
   - the backdrop shows a spinner with "Processing your payment…" and `role="status"`;
   - the pay button is disabled with `aria-busy`;
   - the backdrop cannot be closed.
 
-- [ ] **Step 3: Tests**
+- [x] **Step 3: Tests**
 
   - **Double click:** two quick clicks send one `POST /transactions`.
   - The request body contains the token and no card fields and no amounts; the header carries the idempotency key.
@@ -59,7 +59,7 @@
   - A network error, then retry, sends the same idempotency key.
   - `INSUFFICIENT_STOCK` takes the path from [06](06-summary-backdrop.md).
 
-- [ ] **Step 4: Verify and commit**
+- [x] **Step 4: Verify and commit**
 
   Run: `npm run lint && npm run typecheck && npm run build && npm run test:cov`.
 
@@ -72,5 +72,5 @@
 
 ## Done when
 
-- [ ] `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:cov` pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:cov` pass.
+- [x] The gateway's name does not appear in the repo.

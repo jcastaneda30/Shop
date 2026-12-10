@@ -109,6 +109,7 @@ checkout
   registeredCustomer  the customer data the backend already has, to skip a second POST (not persisted)
   config           { status, data, error } of GET /checkout/config (not persisted)
   tokenization     { status, error, card: { brand, lastFour } } (not persisted; never the card or the token)
+  payment          { status, error } of POST /transactions (not persisted)
   cardReentryRequired  true after a refresh dropped the in-memory token (not persisted)
 ```
 

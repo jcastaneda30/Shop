@@ -10,16 +10,18 @@ type BackdropProps = {
   children: ReactNode;
   // Always visible at the bottom of the front layer, outside the scrolling area.
   footer: ReactNode;
+  // false while something must finish first (a payment): no close button, Escape or outside click.
+  dismissible?: boolean;
 };
 
 // Material backdrop: a back layer with the context and a front sheet with the content.
 // Built on the Radix Dialog for the focus trap, Escape and aria-modal.
-export function Backdrop({ open, onClose, title, backLayer, children, footer }: BackdropProps) {
+export function Backdrop({ open, onClose, title, backLayer, children, footer, dismissible = true }: BackdropProps) {
   // The Radix Dialog only restores focus to its own trigger, and this one is controlled by state.
   const openerRef = useRef<HTMLElement | null>(null);
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+    <Dialog open={open} onOpenChange={(next) => !next && dismissible && onClose()}>
       <DialogPortal>
         {/* Under the dialog overlay (z-50), which dims it. */}
         <div data-slot="backdrop-back-layer" className="fixed inset-0 z-40 overflow-hidden bg-muted p-4">
@@ -28,6 +30,7 @@ export function Backdrop({ open, onClose, title, backLayer, children, footer }: 
       </DialogPortal>
       <DialogContent
         aria-describedby={undefined}
+        showCloseButton={dismissible}
         onOpenAutoFocus={() => {
           openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         }}

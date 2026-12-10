@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
+import type { SerializableError } from '@/lib/asyncState';
+import { classifyPaymentError, PAYMENT_IN_PROGRESS_MESSAGE } from '@/lib/paymentErrors';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { Backdrop } from '@/components/Backdrop';
 import { Button } from '@/components/ui/button';
@@ -8,7 +10,8 @@ import { selectSelectedProduct } from '@/features/products/productsSelectors';
 import { fetchProduct } from '@/features/products/productsThunks';
 import { AmountRow } from './AmountRow';
 import { idempotencyKeyCreated, termAccepted, type TermName } from './checkoutSlice';
-import { fetchQuote } from './checkoutThunks';
+import { fetchQuote, payTransaction } from './checkoutThunks';
+import { PaymentProgress } from './PaymentProgress';
 import { leaveSummary } from './summaryActions';
 
 const TERM_LABELS: Record<TermName, string> = {
@@ -38,13 +41,44 @@ function QuoteError({ code, availableStock, onChangeQuantity, onRetry }: {
   );
 }
 
+function PayError({ error, onChangeQuantity, onRetry }: {
+  error: SerializableError;
+  onChangeQuantity: () => void;
+  onRetry: () => void;
+}) {
+  const stock = error.details?.availableStock;
+  if (error.code === 'INSUFFICIENT_STOCK') {
+    return (
+      <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-destructive/40 p-3">
+        <p>{typeof stock === 'number' ? `Only ${stock} units are left` : 'There is not enough stock'}</p>
+        <Button variant="outline" onClick={onChangeQuantity}>Change quantity</Button>
+      </div>
+    );
+  }
+  const errorClass = classifyPaymentError(error.code);
+  return (
+    <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-destructive/40 p-3">
+      <p>
+        {errorClass === 'in-progress'
+          ? PAYMENT_IN_PROGRESS_MESSAGE
+          : errorClass === 'retryable'
+            ? 'We could not confirm your payment. Retry to try again without paying twice.'
+            : error.message}
+      </p>
+      {errorClass === 'retryable' && <Button variant="outline" onClick={onRetry}>Retry</Button>}
+    </div>
+  );
+}
+
 export function SummaryBackdrop() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const checkout = useAppSelector((state) => state.checkout);
   const product = useAppSelector(selectSelectedProduct).product;
-  const { step, productId, quantity, quote, acceptedTerms, tokenization, config, idempotencyKey } = checkout;
-  const isOpen = step === 'summary';
+  const { step, productId, quantity, quote, acceptedTerms, tokenization, config, idempotencyKey, payment } = checkout;
+  const isPaying = step === 'paying';
+  // The sheet stays open while the payment is processed.
+  const isOpen = step === 'summary' || isPaying;
 
   const loadQuote = () => {
     if (productId) void dispatch(fetchQuote({ productId, quantity }));
@@ -74,8 +108,17 @@ export function SummaryBackdrop() {
   };
 
   const acceptance = config.data?.acceptance;
+  const payError = payment.status === 'failed' ? payment.error : null;
+  // Only an unknown outcome keeps the token; after any other answer it is gone.
   const canPay =
-    quote.status === 'succeeded' && acceptedTerms.endUserPolicy && acceptedTerms.personalDataAuth;
+    quote.status === 'succeeded' &&
+    acceptedTerms.endUserPolicy &&
+    acceptedTerms.personalDataAuth &&
+    config.data !== null &&
+    payment.status !== 'loading' &&
+    (!payError || classifyPaymentError(payError.code) === 'retryable') &&
+    !isPaying;
+  const pay = () => void dispatch(payTransaction());
   const image = product?.images[0];
 
   const backLayer = (
@@ -90,14 +133,15 @@ export function SummaryBackdrop() {
 
   const footer = (
     <div className="flex flex-col gap-2">
-      {/* The payment itself is wired in the payment task. */}
-      <Button size="lg" className="w-full" disabled={!canPay}>Pay</Button>
-      <Button variant="ghost" onClick={() => dispatch(leaveSummary('form'))}>Edit details</Button>
+      <Button size="lg" className="w-full" disabled={!canPay} aria-busy={isPaying || payment.status === 'loading'} onClick={pay}>
+        Pay
+      </Button>
+      {!isPaying && <Button variant="ghost" onClick={() => dispatch(leaveSummary('form'))}>Edit details</Button>}
     </div>
   );
 
   return (
-    <Backdrop open={isOpen} onClose={() => dispatch(leaveSummary('idle'))} title="Payment summary" backLayer={backLayer} footer={footer}>
+    <Backdrop open={isOpen} onClose={() => !isPaying && dispatch(leaveSummary('idle'))} dismissible={!isPaying} title="Payment summary" backLayer={backLayer} footer={footer}>
       <div className="flex flex-col gap-4">
         <p className="text-sm">
           {product?.name} · {quantity} {quantity === 1 ? 'unit' : 'units'}
@@ -111,6 +155,14 @@ export function SummaryBackdrop() {
             availableStock={quote.error.details?.availableStock}
             onChangeQuantity={changeQuantity}
             onRetry={loadQuote}
+          />
+        )}
+        {(isPaying || payment.status === 'loading') && <PaymentProgress />}
+        {payError && (
+          <PayError
+            error={payError}
+            onChangeQuantity={changeQuantity}
+            onRetry={pay}
           />
         )}
         {quote.status === 'loading' && <Skeleton role="status" aria-label="Loading summary" className="h-28 w-full" />}

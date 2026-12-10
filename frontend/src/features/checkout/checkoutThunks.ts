@@ -1,6 +1,9 @@
 import { createAppAsyncThunk } from '@/app/hooks';
 import type { CardFields } from '@/lib/cardValidation';
-import { trimCustomer } from '@/lib/formValidation';
+import { toShippingAddress, trimCustomer } from '@/lib/formValidation';
+import { classifyPaymentError } from '@/lib/paymentErrors';
+import { isFinalStatus } from '@/lib/transactionStatus';
+import type { TransactionSnapshot } from './checkoutSlice';
 import type { CheckoutConfig, CustomerInput, Quote } from '@/services/apiTypes';
 
 export type RegisteredCustomer = { id: string; submitted: CustomerInput };
@@ -106,5 +109,54 @@ export const tokenizeCard = createAppAsyncThunk<TokenizedCard, CardFields>(
   {
     // A double submit while a tokenization is pending sends one gateway call.
     condition: (_, { getState }) => getState().checkout.tokenization.status !== 'loading',
+  },
+);
+
+const PAYMENT_UNAVAILABLE = { code: 'PAYMENT_UNAVAILABLE', message: 'We could not prepare the payment. Edit your details and try again.' };
+
+export const payTransaction = createAppAsyncThunk<TransactionSnapshot, void>(
+  'checkout/payTransaction',
+  async (_: void, { getState, extra, rejectWithValue }) => {
+    const { productId, quantity, customerId, shippingAddress, idempotencyKey, config } = getState().checkout;
+    const token = extra.cardTokenVault.get();
+    if (!token) {
+      return rejectWithValue({ code: 'CARD_TOKEN_MISSING', message: 'Enter your card again.' });
+    }
+    if (!productId || !customerId || !shippingAddress || !idempotencyKey || !config.data) {
+      return rejectWithValue(PAYMENT_UNAVAILABLE);
+    }
+    const { endUserPolicy, personalDataAuth } = config.data.acceptance;
+    const result = await extra.api.createTransaction(
+      {
+        productId,
+        quantity,
+        customerId,
+        shippingAddress: toShippingAddress(shippingAddress),
+        payment: {
+          cardToken: token,
+          installments: 1,
+          acceptanceToken: endUserPolicy.acceptanceToken,
+          personalDataAuthToken: personalDataAuth.acceptanceToken,
+        },
+      },
+      idempotencyKey,
+    );
+    if (result.ok) {
+      // The token is single use and has been used.
+      extra.cardTokenVault.clear();
+      return { id: result.data.id, status: result.data.status };
+    }
+    const { code, message, details } = result.error;
+    // When the outcome is unknown the request may not have arrived: keep the token for the retry.
+    if (classifyPaymentError(code) !== 'retryable') extra.cardTokenVault.clear();
+    return rejectWithValue({ code, message, ...(details ? { details } : {}) });
+  },
+  {
+    // A double click sends one payment; a payment already created is never created again.
+    condition: (_, { getState }) => {
+      const { payment, transaction, config } = getState().checkout;
+      if (payment.status === 'loading' || !config.data) return false;
+      return !transaction || isFinalStatus(transaction.status);
+    },
   },
 );
