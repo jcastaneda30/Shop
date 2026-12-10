@@ -28,8 +28,8 @@ Payment gateway ──POST webhook──► AWS API Gateway ──direct integra
                                                                             └── after 5 failed receives ──► payment-events-dlq
 ```
 
-- API Gateway writes the raw body, plus the checksum header, as the message. It is created in [14](14-deploy-ecs.md).
-- Locally, LocalStack has the queues from [01](01-foundation.md). A test sends messages to them directly.
+- API Gateway writes the raw body, plus the checksum header, as the message. It is created in [14b](14b-deploy-ecs.md).
+- Locally, LocalStack has the queues from [01a](01a-docker-compose.md). A test sends messages to them directly.
 - The gateway's events URL is set in its dashboard. Until it is, sync-on-read ([09](09-get-and-sync-transaction.md)) still resolves every transaction.
 
 ## Gateway facts to verify first

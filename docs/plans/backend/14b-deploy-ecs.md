@@ -1,8 +1,8 @@
-# Backend 14 — Deploy on AWS ECS Fargate
+# Backend 14b — Deploy on AWS ECS Fargate
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Deploy the API with infrastructure as code (AWS CDK in TypeScript) so it is reachable over HTTPS. The deployment includes:
+**Goal:** Deploy the API image from [14a](14a-docker-image.md) with infrastructure as code (AWS CDK in TypeScript) so it is reachable over HTTPS. The deployment includes:
 - the database;
 - the payment events queue and its webhook endpoint;
 - the product images bucket behind a CDN;
@@ -17,7 +17,7 @@
 - "Postman Collection or Public Swagger URL."
 - Bonus: "HTTPS and security headers."
 
-**Branch:** `chore/be-deploy-ecs` · **Depends on:** [13](13-quality-and-security.md).
+**Branch:** `chore/be-deploy-ecs` · **Depends on:** [14a](14a-docker-image.md).
 
 ## Contract
 
@@ -39,7 +39,6 @@ Internet ──HTTPS──► CloudFront (images) ──OAC──► S3 product-
 ## Files
 
 - Create: `infra/` (CDK app, its own `package.json`): `bin/app.ts`, `lib/network-stack.ts`, `lib/data-stack.ts`, `lib/api-stack.ts`, `lib/images-stack.ts`, `lib/events-stack.ts`, and a snapshot test per stack
-- Create: `backend/Dockerfile`, `backend/.dockerignore`, `backend/scripts/migrate-and-start.sh`
 - Create: `infra/README.md`
 - Modify: `backend/README.md` (deployment section, public URLs)
 
@@ -47,20 +46,7 @@ The frontend's stack is added to the same `infra/` app in frontend task 10. Each
 
 ## Steps
 
-- [ ] **Step 1: Dockerfile**
-
-  Multi-stage build on `node:26-alpine`:
-  - build with `npm ci` and `npm run build`, and generate the Prisma client;
-  - the runtime image holds only `dist/`, production dependencies, `prisma/` and the generated client, and runs as a non-root user.
-
-  `migrate-and-start.sh` runs `npx prisma migrate deploy`, then `node dist/main`.
-
-  Check locally:
-  1. `docker build -t shop-backend .`
-  2. Run it against the Compose database with `--env-file .env`.
-  3. `curl localhost:3000/health` returns 200.
-
-- [ ] **Step 2: CDK app**
+- [ ] **Step 1: CDK app**
 
   Run: `npx cdk init app --language typescript` in `infra/`. Then write the stacks:
   - **Network:** a VPC with 2 AZs, public and private subnets, and one NAT gateway (cost-conscious).
@@ -81,7 +67,7 @@ The frontend's stack is added to the same `infra/` app in frontend task 10. Each
 
     Output: the API URL.
 
-- [ ] **Step 3: Snapshot tests**
+- [ ] **Step 2: Snapshot tests**
 
   One Jest snapshot test per stack (`aws-cdk-lib/assertions`). Assert:
   - the bucket is not public;
@@ -89,11 +75,11 @@ The frontend's stack is added to the same `infra/` app in frontend task 10. Each
   - the queue has a DLQ;
   - secrets are not plain env vars.
 
-- [ ] **Step 4: Secrets**
+- [ ] **Step 3: Secrets**
 
   Put the sandbox keys and secrets in Secrets Manager by hand, or with a documented `aws secretsmanager put-secret-value` command run from the console. **Never** in the repo or in CDK code.
 
-- [ ] **Step 5: Deploy**
+- [ ] **Step 4: Deploy**
 
   Run: `npx cdk deploy --all` with a profile of the user's AWS account. Then:
   - `npm run seed:images` with the bucket name;
@@ -101,11 +87,11 @@ The frontend's stack is added to the same `infra/` app in frontend task 10. Each
 
   Document both commands in `infra/README.md`.
 
-- [ ] **Step 6: Configure the gateway's events URL**
+- [ ] **Step 5: Configure the gateway's events URL**
 
   In the gateway's sandbox dashboard, set the events URL to the webhook output. If there is no access to the dashboard, write that in the README: the status still arrives by sync-on-read.
 
-- [ ] **Step 7: Smoke test**
+- [ ] **Step 6: Smoke test**
 
   Against the deployed URL:
   - `GET /health`;
@@ -115,7 +101,7 @@ The frontend's stack is added to the same `infra/` app in frontend task 10. Each
 
   Check the security headers at observatory.mozilla.org on the API URL, and record the grade in the README.
 
-- [ ] **Step 8: README and commit**
+- [ ] **Step 7: README and commit**
 
   `backend/README.md` deployment section:
   - the architecture diagram above;
@@ -126,7 +112,6 @@ The frontend's stack is added to the same `infra/` app in frontend task 10. Each
   - how to tear down (`cdk destroy`).
 
   Commits:
-  - `chore(backend): add dockerfile with migrations on start`
   - `chore(infra): add cdk stacks for network, data, images, events and api`
   - `docs(backend): document deployment and public urls`
 

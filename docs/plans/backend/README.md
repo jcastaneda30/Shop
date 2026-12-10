@@ -1,11 +1,12 @@
 # Backend work plan
 
-Fourteen tasks, done in order. Each one is a branch from `develop` and a pull request back to it. Rules: [../../../backend/AGENTS.md](../../../backend/AGENTS.md). Contract: [../api-contract.md](../api-contract.md).
+Sixteen tasks, done in order. Each one is a branch from `develop` and a pull request back to it. Rules: [../../../backend/AGENTS.md](../../../backend/AGENTS.md). Contract: [../api-contract.md](../api-contract.md).
 
 | # | Task | Use cases | Branch | Depends on |
 |---|---|---|---|---|
-| 01 | [Foundation](01-foundation.md) | — | `chore/be-foundation` | — |
-| 02 | [Shared kernel](02-shared-kernel.md) | — | `feat/be-shared-kernel` | 01 |
+| 01a | [Docker Compose](01a-docker-compose.md) | — | `chore/be-docker-compose` | — |
+| 01b | [Database with Prisma](01b-database-prisma.md) | — | `feat/be-prisma-database` | 01a |
+| 02 | [Shared kernel](02-shared-kernel.md) | — | `feat/be-shared-kernel` | 01b |
 | 03 | [List products](03-list-products.md) | UC-01 | `feat/uc-01-list-products` | 02 |
 | 04 | [Get product](04-get-product.md) | UC-02 | `feat/uc-02-get-product` | 03 |
 | 05 | [Quote](05-quote.md) | UC-03 | `feat/uc-03-quote` | 04 |
@@ -17,7 +18,8 @@ Fourteen tasks, done in order. Each one is a branch from `develop` and a pull re
 | 11 | [Payment events consumer](11-payment-events-consumer.md) | UC-11 | `feat/uc-11-payment-events-consumer` | 09 |
 | 12 | [Stock release job](12-stock-release-job.md) | UC-12 | `feat/uc-12-stock-release-job` | 09 |
 | 13 | [Quality and security](13-quality-and-security.md) | — | `chore/be-quality-and-security` | 12 |
-| 14 | [Deploy on ECS](14-deploy-ecs.md) | — | `chore/be-deploy-ecs` | 13 |
+| 14a | [Docker image](14a-docker-image.md) | — | `chore/be-docker-image` | 13 |
+| 14b | [Deploy on ECS](14b-deploy-ecs.md) | — | `chore/be-deploy-ecs` | 14a |
 
 Tasks 06 and 07 only depend on 02, so they can be done before 03–05 if needed. The table order is the recommended one.
 

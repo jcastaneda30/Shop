@@ -2,7 +2,7 @@
 
 The work is split into two independent tracks, one task per file, done in order:
 
-- [backend/](backend/README.md): NestJS API, 14 tasks.
+- [backend/](backend/README.md): NestJS API, 16 tasks.
 - [frontend/](frontend/README.md): React SPA, 10 tasks.
 
 The tracks never depend on each other. They meet only through [api-contract.md](api-contract.md): the backend implements it and the frontend mocks it in its tests. Both tracks can run at the same time. [final-delivery.md](final-delivery.md) joins them once both are deployed.
@@ -78,11 +78,11 @@ Every line of the requirements maps to a task.
 | Final status from the backend by polling the gateway with the private key; optional webhook | [backend 09](backend/09-get-and-sync-transaction.md), [backend 11](backend/11-payment-events-consumer.md) |
 | Product exists and is available before buying and again right before payment | [backend 05](backend/05-quote.md), [backend 08](backend/08-create-and-pay-transaction.md) |
 | Amounts calculated in the backend; non-existent IDs; duplicated payments; finalized transactions | [backend 05](backend/05-quote.md), [backend 08](backend/08-create-and-pay-transaction.md), [backend 09](backend/09-get-and-sync-transaction.md) |
-| Card tokenized in the frontend; secrets in `.env` | [frontend 05](frontend/05-card-tokenization.md), [backend 01](backend/01-foundation.md) |
-| NestJS, hexagonal architecture, ROP, PostgreSQL, ORM | [backend 01](backend/01-foundation.md), [backend 02](backend/02-shared-kernel.md) |
-| Database seeded with dummy products, no create-product endpoint | [backend 01](backend/01-foundation.md) |
+| Card tokenized in the frontend; secrets in `.env` | [frontend 05](frontend/05-card-tokenization.md), [backend 01b](backend/01b-database-prisma.md) |
+| NestJS, hexagonal architecture, ROP, PostgreSQL, ORM | [backend 01a](backend/01a-docker-compose.md), [backend 01b](backend/01b-database-prisma.md), [backend 02](backend/02-shared-kernel.md) |
+| Database seeded with dummy products, no create-product endpoint | [backend 01b](backend/01b-database-prisma.md) |
 | Coverage above 80 % with results in the README, both projects | [backend 13](backend/13-quality-and-security.md), [frontend 09](frontend/09-quality-and-responsive.md), [final-delivery.md](final-delivery.md) |
-| Backend docs: folder architecture, data model, public Swagger URL | [backend 13](backend/13-quality-and-security.md), [backend 14](backend/14-deploy-ecs.md) |
+| Backend docs: folder architecture, data model, public Swagger URL | [backend 13](backend/13-quality-and-security.md), [backend 14b](backend/14b-deploy-ecs.md) |
 | SPA in React with Redux and Flux; refresh recovery; transaction data stored safely | [frontend 01](frontend/01-foundation.md), [frontend 08](frontend/08-final-status-and-recovery.md) |
 | Product page with stock, description and price; "Pay with credit card" opens a modal | [frontend 03](frontend/03-product-page.md), [frontend 04](frontend/04-checkout-modal.md) |
 | Card validation with VISA and MasterCard logos, fake card data; delivery info | [frontend 04](frontend/04-checkout-modal.md) |
@@ -90,7 +90,7 @@ Every line of the requirements maps to a task.
 | Show the result and go back to the product page with the stock updated | [frontend 08](frontend/08-final-status-and-recovery.md) |
 | Mobile first down to iPhone SE, fits UI boundaries, fast images, flexbox or grid, shadcn/ui | [frontend 02](frontend/02-product-list.md), [frontend 03](frontend/03-product-page.md), [frontend 09](frontend/09-quality-and-responsive.md) |
 | Frontend docs: Redux store structure, coverage results | [frontend 01](frontend/01-foundation.md), [frontend 09](frontend/09-quality-and-responsive.md) |
-| Sandbox only; sandbox URL and keys from env vars | [backend 01](backend/01-foundation.md), [backend 06](backend/06-checkout-config.md) |
-| App and API deployed and connected; IaC as a plus | [backend 14](backend/14-deploy-ecs.md), [frontend 10](frontend/10-deploy-s3-cloudfront.md) |
+| Sandbox only; sandbox URL and keys from env vars | [backend 01b](backend/01b-database-prisma.md), [backend 06](backend/06-checkout-config.md) |
+| App and API deployed and connected; IaC as a plus | [backend 14a](backend/14a-docker-image.md), [backend 14b](backend/14b-deploy-ecs.md), [frontend 10](frontend/10-deploy-s3-cloudfront.md) |
 | Gateway name never in the repo; branches, PRs, continuous commits; AI mentioned in the README | Every task's "Done when"; [final-delivery.md](final-delivery.md) |
-| Bonus: OWASP, HTTPS and security headers; responsive across browsers; clean code; hexagonal; ROP | [backend 02](backend/02-shared-kernel.md), [backend 13](backend/13-quality-and-security.md), [backend 14](backend/14-deploy-ecs.md), [frontend 09](frontend/09-quality-and-responsive.md), [frontend 10](frontend/10-deploy-s3-cloudfront.md) |
+| Bonus: OWASP, HTTPS and security headers; responsive across browsers; clean code; hexagonal; ROP | [backend 02](backend/02-shared-kernel.md), [backend 13](backend/13-quality-and-security.md), [backend 14a](backend/14a-docker-image.md), [backend 14b](backend/14b-deploy-ecs.md), [frontend 09](frontend/09-quality-and-responsive.md), [frontend 10](frontend/10-deploy-s3-cloudfront.md) |
