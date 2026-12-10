@@ -35,6 +35,14 @@ export class PrismaTransactionRepository implements TransactionRepository {
     return record && TransactionMapper.toDomain(record);
   }
 
+  async findByReference(reference: string): Promise<Transaction | null> {
+    const record = await this.prisma.transaction.findUnique({
+      where: { reference },
+      include: TRANSACTION_INCLUDE,
+    });
+    return record && TransactionMapper.toDomain(record);
+  }
+
   async reserveStockAndCreate(
     transaction: Transaction,
   ): Promise<Result<Transaction, InsufficientStock | DuplicateIdempotencyKey>> {

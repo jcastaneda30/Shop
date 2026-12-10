@@ -74,15 +74,16 @@ export const PaymentGatewayMapper = {
     return `Rejected with HTTP ${status}`;
   },
 
-  /** Reads `data.status` and `data.status_message`. An unknown status is unreadable. */
+  /** Reads `data.status`, `data.status_message` and `data.reference`. An unknown status is unreadable. */
   toPaymentStatus(body: unknown): PaymentStatus | null {
     if (!isRecord(body) || !isRecord(body.data)) return null;
     const status = toStatus(body.data.status);
     if (!status) return null;
-    const message = body.data.status_message;
+    const { status_message: message, reference } = body.data;
     return {
       status,
       statusMessage: typeof message === 'string' ? message : null,
+      reference: typeof reference === 'string' ? reference : null,
     };
   },
 };

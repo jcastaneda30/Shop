@@ -25,6 +25,7 @@ export const TRANSACTION_REPOSITORY = Symbol('TransactionRepository');
 export interface TransactionRepository {
   findById(id: string): Promise<Transaction | null>;
   findByIdempotencyKey(key: string): Promise<Transaction | null>;
+  findByReference(reference: string): Promise<Transaction | null>;
   /** Atomically takes the units from the product's stock and inserts the PENDING transaction. */
   reserveStockAndCreate(
     transaction: Transaction,

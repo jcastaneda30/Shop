@@ -68,15 +68,23 @@ export class FakePaymentGateway implements PaymentGateway {
     externalPaymentId: string,
     status: PaymentStatus['status'],
     statusMessage: string | null = null,
+    reference: string | null = null,
   ): void {
-    this.paymentStatuses.set(externalPaymentId, ok({ status, statusMessage }));
+    this.paymentStatuses.set(
+      externalPaymentId,
+      ok({ status, statusMessage, reference }),
+    );
   }
 
   getPaymentStatus(externalPaymentId: string) {
     this.statusRequests.push(externalPaymentId);
     return Promise.resolve(
       this.paymentStatuses.get(externalPaymentId) ??
-        ok({ status: 'PENDING' as const, statusMessage: null }),
+        ok({
+          status: 'PENDING' as const,
+          statusMessage: null,
+          reference: null,
+        }),
     );
   }
 }

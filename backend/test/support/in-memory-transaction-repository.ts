@@ -29,6 +29,13 @@ export class InMemoryTransactionRepository implements TransactionRepository {
     return Promise.resolve(found ?? null);
   }
 
+  findByReference(reference: string) {
+    const found = [...this.transactions.values()].find(
+      (transaction) => transaction.reference === reference,
+    );
+    return Promise.resolve(found ?? null);
+  }
+
   async reserveStockAndCreate(transaction: Transaction) {
     const { productId, quantity, idempotencyKey } = transaction.toProps();
     if (await this.findByIdempotencyKey(idempotencyKey)) {
