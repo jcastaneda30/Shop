@@ -87,7 +87,7 @@ describe('CreateAndPayTransactionUseCase', () => {
       },
     ]);
     expect(transactions.transactions.get('tx-1')?.toProps()).toMatchObject({
-      externalPaymentId: 'ext-1-TX-20261210-BBBBBBBBBBBB',
+      externalPaymentId: 'ext-TX-20261210-BBBBBBBBBBBB',
       paymentAttemptedAt: now,
       expiresAt: new Date('2026-12-10T10:15:00Z'),
     });

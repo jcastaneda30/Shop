@@ -87,4 +87,42 @@ describe('Transaction', () => {
       });
     }
   });
+
+  describe('finalize', () => {
+    it.each(['APPROVED', 'DECLINED', 'VOIDED', 'ERROR'] as const)(
+      'moves PENDING to %s',
+      (status) => {
+        const result = aPendingTransaction().finalize(status, 'reason', now);
+
+        expect(result.ok && result.value.toProps()).toMatchObject({
+          status,
+          statusMessage: 'reason',
+          finalizedAt: now,
+        });
+      },
+    );
+
+    it('PENDING to PENDING is not a change', () => {
+      const pending = aPendingTransaction();
+
+      expect(pending.finalize('PENDING', null, now)).toEqual({
+        ok: true,
+        value: pending,
+      });
+    });
+
+    it('a final transaction returns TRANSACTION_ALREADY_FINALIZED', () => {
+      const approved = aPendingTransaction().finalize('APPROVED', null, now);
+
+      expect(
+        approved.ok && approved.value.finalize('DECLINED', null, now),
+      ).toEqual({
+        ok: false,
+        error: {
+          code: 'TRANSACTION_ALREADY_FINALIZED',
+          transactionId: approved.ok ? approved.value.id : '',
+        },
+      });
+    });
+  });
 });

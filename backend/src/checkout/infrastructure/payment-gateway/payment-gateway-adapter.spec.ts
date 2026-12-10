@@ -232,4 +232,53 @@ describe('PaymentGatewayAdapter', () => {
       expect(JSON.stringify(logged)).not.toMatch(/CARD|SECRET|[0-9a-f]{64}/);
     });
   });
+
+  describe('getPaymentStatus', () => {
+    it.each(['PENDING', 'APPROVED', 'DECLINED', 'VOIDED', 'ERROR'])(
+      'reads %s with the private key',
+      async (status) => {
+        fetchMock.mockResolvedValue(
+          jsonResponse(200, {
+            data: { id: 'ext-1', status, status_message: 'msg' },
+          }),
+        );
+
+        expect(await adapter.getPaymentStatus('ext-1')).toEqual({
+          ok: true,
+          value: { status, statusMessage: 'msg' },
+        });
+        const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+        expect(url).toBe('https://api-sandbox.test/v1/transactions/ext-1');
+        expect(init.headers).toMatchObject({
+          authorization: 'Bearer prv_test_SECRET',
+        });
+      },
+    );
+
+    it.each([
+      ['a 404', () => fetchMock.mockResolvedValue(jsonResponse(404, {}))],
+      ['a 5xx', () => fetchMock.mockResolvedValue(jsonResponse(500, {}))],
+      [
+        'a timeout',
+        () =>
+          fetchMock.mockRejectedValue(
+            new DOMException('timeout', 'TimeoutError'),
+          ),
+      ],
+      [
+        'an unknown status',
+        () =>
+          fetchMock.mockResolvedValue(
+            jsonResponse(200, { data: { status: 'WHATEVER' } }),
+          ),
+      ],
+    ])('returns PAYMENT_GATEWAY_UNAVAILABLE on %s', async (_case, arrange) => {
+      arrange();
+
+      expect(await adapter.getPaymentStatus('ext-1')).toEqual({
+        ok: false,
+        error: { code: 'PAYMENT_GATEWAY_UNAVAILABLE' },
+      });
+    });
+  });
 });

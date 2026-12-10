@@ -1,8 +1,24 @@
 import type { InsufficientStock } from '../../../products/domain/errors/product-errors';
 import type { Result } from '../../../shared/domain/result';
 import type { Transaction } from '../entities/transaction';
-import type { DuplicateIdempotencyKey } from '../errors/transaction-errors';
-import type { TransactionStatus } from '../value-objects/transaction-status';
+import type { Delivery } from '../../../deliveries/domain/entities/delivery';
+import type {
+  DuplicateIdempotencyKey,
+  TransactionAlreadyFinalized,
+} from '../errors/transaction-errors';
+import type {
+  FinalStatus,
+  TransactionStatus,
+} from '../value-objects/transaction-status';
+
+export type FinalizeTransaction = {
+  transactionId: string;
+  status: FinalStatus;
+  statusMessage: string | null;
+  finalizedAt: Date;
+  /** Created in the same database transaction; only for APPROVED. */
+  delivery: Delivery | null;
+};
 
 export const TRANSACTION_REPOSITORY = Symbol('TransactionRepository');
 
@@ -18,4 +34,8 @@ export interface TransactionRepository {
     transaction: Transaction,
     expectedStatus: TransactionStatus,
   ): Promise<boolean>;
+  /** Applies a final status only if the stored one is still PENDING, so concurrent syncs change it once. */
+  finalize(
+    input: FinalizeTransaction,
+  ): Promise<Result<Transaction, TransactionAlreadyFinalized>>;
 }

@@ -2,6 +2,7 @@ import type { TransactionStatus } from '../../../transactions/domain/value-objec
 import type {
   AcceptanceTokens,
   CreatedPayment,
+  PaymentStatus,
 } from '../../domain/ports/payment-gateway';
 
 const STATUSES: readonly string[] = [
@@ -71,5 +72,17 @@ export const PaymentGatewayMapper = {
     if (typeof error.reason === 'string') return error.reason;
     if (typeof error.type === 'string') return error.type;
     return `Rejected with HTTP ${status}`;
+  },
+
+  /** Reads `data.status` and `data.status_message`. An unknown status is unreadable. */
+  toPaymentStatus(body: unknown): PaymentStatus | null {
+    if (!isRecord(body) || !isRecord(body.data)) return null;
+    const status = toStatus(body.data.status);
+    if (!status) return null;
+    const message = body.data.status_message;
+    return {
+      status,
+      statusMessage: typeof message === 'string' ? message : null,
+    };
   },
 };

@@ -1,12 +1,18 @@
 import { err, ok } from '../../src/shared/domain/result';
 import type { Transaction } from '../../src/transactions/domain/entities/transaction';
-import type { TransactionRepository } from '../../src/transactions/domain/ports/transaction-repository';
+import type { Delivery } from '../../src/deliveries/domain/entities/delivery';
+import { Transaction as TransactionEntity } from '../../src/transactions/domain/entities/transaction';
+import type {
+  FinalizeTransaction,
+  TransactionRepository,
+} from '../../src/transactions/domain/ports/transaction-repository';
 import type { TransactionStatus } from '../../src/transactions/domain/value-objects/transaction-status';
 
 /** Fake of TransactionRepository. It keeps its own stock per product to emulate the atomic reservation. */
 export class InMemoryTransactionRepository implements TransactionRepository {
   readonly transactions = new Map<string, Transaction>();
   readonly stock: Map<string, number>;
+  readonly deliveries = new Map<string, Delivery>();
 
   constructor(stockByProduct: Record<string, number> = {}) {
     this.stock = new Map(Object.entries(stockByProduct));
@@ -45,5 +51,27 @@ export class InMemoryTransactionRepository implements TransactionRepository {
     if (stored?.status !== expectedStatus) return Promise.resolve(false);
     this.transactions.set(transaction.id, transaction);
     return Promise.resolve(true);
+  }
+
+  finalize(input: FinalizeTransaction) {
+    const stored = this.transactions.get(input.transactionId);
+    if (!stored || stored.status !== 'PENDING') {
+      return Promise.resolve(
+        err({
+          code: 'TRANSACTION_ALREADY_FINALIZED' as const,
+          transactionId: input.transactionId,
+        }),
+      );
+    }
+    if (input.delivery) this.deliveries.set(input.delivery.id, input.delivery);
+    const finalized = TransactionEntity.restore({
+      ...stored.toProps(),
+      status: input.status,
+      statusMessage: input.statusMessage,
+      finalizedAt: input.finalizedAt,
+      deliveryId: input.delivery?.id ?? null,
+    });
+    this.transactions.set(finalized.id, finalized);
+    return Promise.resolve(ok(finalized));
   }
 }

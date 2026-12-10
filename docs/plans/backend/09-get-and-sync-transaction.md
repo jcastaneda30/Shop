@@ -39,18 +39,18 @@
 
 ## Steps
 
-- [ ] **Step 1: `Transaction.finalize`**
+- [x] **Step 1: `Transaction.finalize`**
 
   Tests first:
   - `PENDING` to any final status sets `status`, `statusMessage` and `finalizedAt`.
   - A final transaction returns `err({ code: 'TRANSACTION_ALREADY_FINALIZED' })`.
   - `PENDING` to `PENDING` is not a change.
 
-- [ ] **Step 2: Delivery entity**
+- [x] **Step 2: Delivery entity**
 
   `Delivery.createFor(transaction)` only works for an `APPROVED` transaction, and starts in delivery status `PENDING`.
 
-- [ ] **Step 3: Repository `finalize`**
+- [x] **Step 3: Repository `finalize`**
 
   ```ts
   finalize(input: { transactionId: string; status: FinalStatus; statusMessage: string | null; finalizedAt: Date; delivery: Delivery | null }):
@@ -64,7 +64,7 @@
 
   The stock is **not** touched here. It was reserved at creation, and [12](12-stock-release-job.md) returns it for failed transactions.
 
-- [ ] **Step 4: Failing tests for `FinalizeTransactionUseCase`**
+- [x] **Step 4: Failing tests for `FinalizeTransactionUseCase`**
 
   - `APPROVED` finalizes and creates one delivery.
   - `DECLINED`, `VOIDED` and `ERROR` finalize without a delivery.
@@ -73,11 +73,11 @@
 
   Callers (UC-08 and UC-11) treat `TRANSACTION_ALREADY_FINALIZED` as success.
 
-- [ ] **Step 5: Gateway `getPaymentStatus`**
+- [x] **Step 5: Gateway `getPaymentStatus`**
 
   `getPaymentStatus(externalPaymentId): Promise<Result<{ status; statusMessage }, PaymentGatewayUnavailable>>`, using the private key. The adapter spec covers 200 for each status, 404, 5xx and a timeout.
 
-- [ ] **Step 6: Failing tests for `GetTransactionUseCase`**
+- [x] **Step 6: Failing tests for `GetTransactionUseCase`**
 
   - Final: returned from the database, and the gateway is **not** called.
   - `PENDING` with `externalPaymentId`, gateway returns `APPROVED`: finalized, and the returned transaction is `APPROVED` with a `deliveryId`.
@@ -86,11 +86,11 @@
   - `PENDING` without `externalPaymentId`: returned as is ([12](12-stock-release-job.md) resolves it).
   - Unknown ID: `TRANSACTION_NOT_FOUND`.
 
-- [ ] **Step 7: Implement both use cases and the endpoint**
+- [x] **Step 7: Implement both use cases and the endpoint**
 
   `@Get(':id')` with `ParseUUIDPipe`. The response includes `deliveryId`, which the mapper reads from the delivery relation. Add `TRANSACTION_NOT_FOUND` → 404.
 
-- [ ] **Step 8: E2E**
+- [x] **Step 8: E2E**
 
   With `FakePaymentGateway` scripted per test:
   - Create a transaction, script `APPROVED`, then `GET`: `APPROVED`, `deliveryId` set, one row in `delivery`, and the stock still reduced.
@@ -98,7 +98,7 @@
   - Script `DECLINED`: `DECLINED`, no delivery, `stock_released_at` null (the job returns it in [12](12-stock-release-job.md)).
   - An unknown ID returns 404, a malformed one 400.
 
-- [ ] **Step 9: Verify and commit**
+- [x] **Step 9: Verify and commit**
 
   Run: `npm run lint && npm run build && npm run test:cov && npm run test:e2e`.
 
@@ -114,6 +114,6 @@
 
 ## Done when
 
-- [ ] `FinalizeTransactionUseCase` is exported for [11](11-payment-events-consumer.md).
-- [ ] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] `FinalizeTransactionUseCase` is exported for [11](11-payment-events-consumer.md).
+- [x] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
+- [x] The gateway's name does not appear in the repo.

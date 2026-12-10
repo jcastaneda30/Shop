@@ -28,6 +28,8 @@ import {
   type AppConfig,
 } from '../../shared/infrastructure/config/app-config';
 import { CryptoIdGenerator } from '../../shared/infrastructure/ids/crypto-id-generator';
+import { FinalizeTransactionUseCase } from '../application/use-cases/finalize-transaction-use-case';
+import { GetTransactionUseCase } from '../application/use-cases/get-transaction-use-case';
 import { CreateAndPayTransactionUseCase } from '../application/use-cases/create-and-pay-transaction-use-case';
 import {
   TRANSACTION_REPOSITORY,
@@ -42,6 +44,28 @@ import { PrismaTransactionRepository } from './persistence/prisma-transaction-re
   providers: [
     { provide: TRANSACTION_REPOSITORY, useClass: PrismaTransactionRepository },
     { provide: ID_GENERATOR, useClass: CryptoIdGenerator },
+    {
+      provide: FinalizeTransactionUseCase,
+      useFactory: (
+        transactions: TransactionRepository,
+        clock: Clock,
+        ids: IdGenerator,
+      ) => new FinalizeTransactionUseCase(transactions, clock, ids),
+      inject: [TRANSACTION_REPOSITORY, CLOCK, ID_GENERATOR],
+    },
+    {
+      provide: GetTransactionUseCase,
+      useFactory: (
+        transactions: TransactionRepository,
+        gateway: PaymentGateway,
+        finalize: FinalizeTransactionUseCase,
+      ) => new GetTransactionUseCase(transactions, gateway, finalize),
+      inject: [
+        TRANSACTION_REPOSITORY,
+        PAYMENT_GATEWAY,
+        FinalizeTransactionUseCase,
+      ],
+    },
     {
       provide: CreateAndPayTransactionUseCase,
       useFactory: (
@@ -76,6 +100,6 @@ import { PrismaTransactionRepository } from './persistence/prisma-transaction-re
       ],
     },
   ],
-  exports: [TRANSACTION_REPOSITORY],
+  exports: [TRANSACTION_REPOSITORY, FinalizeTransactionUseCase],
 })
 export class TransactionsModule {}

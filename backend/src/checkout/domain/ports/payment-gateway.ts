@@ -27,6 +27,11 @@ export type PaymentRequest = {
   personalDataAuthToken: string;
 };
 
+export type PaymentStatus = {
+  status: TransactionStatus;
+  statusMessage: string | null;
+};
+
 export type CreatedPayment = {
   externalPaymentId: string;
   status: TransactionStatus;
@@ -41,4 +46,8 @@ export interface PaymentGateway {
   ): Promise<
     Result<CreatedPayment, PaymentRejected | PaymentGatewayUnavailable>
   >;
+  /** Reads the status with the private key. */
+  getPaymentStatus(
+    externalPaymentId: string,
+  ): Promise<Result<PaymentStatus, PaymentGatewayUnavailable>>;
 }
