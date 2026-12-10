@@ -22,14 +22,14 @@ None.
 
 ## Steps
 
-- [ ] **Step 1: PostgreSQL**
+- [x] **Step 1: PostgreSQL**
 
   Service `postgres` (`postgres:17`) with a named volume and a healthcheck (`pg_isready`).
   - Host port **5433**, mapped to 5432 in the container, so it does not clash with a PostgreSQL installed on the machine.
   - An init script creates a second database, `shop_test`, used only by the e2e tests.
   - Docker Desktop may refuse to share host folders, so the init SQL is an inline Compose `config` (`content:`), not a bind mount.
 
-- [ ] **Step 2: LocalStack**
+- [x] **Step 2: LocalStack**
 
   Service `localstack` (SQS and S3, port 4566) with `backend/localstack/init.sh` as a Compose `config` in `/etc/localstack/init/ready.d/`. The script creates:
   - the queue `payment-events` and its DLQ `payment-events-dlq` (`maxReceiveCount` 5);
@@ -37,13 +37,13 @@ None.
 
   The healthcheck passes once the queue exists.
 
-- [ ] **Step 3: Check**
+- [x] **Step 3: Check**
 
   Run: `docker compose up -d && docker compose ps`. Expected: both services healthy.
 
   Run: `docker compose exec localstack awslocal sqs list-queues` and `docker compose exec postgres psql -U shop -l`. Expected: both queues, and the databases `shop` and `shop_test`.
 
-- [ ] **Step 4: Docs and commit**
+- [x] **Step 4: Docs and commit**
 
   `backend/README.md` getting started: `docker compose up -d`, and the ports (5433, 4566).
 
@@ -51,5 +51,5 @@ None.
 
 ## Done when
 
-- [ ] `docker compose up -d` from a clean clone leaves both services healthy.
-- [ ] The gateway's name does not appear in the repo.
+- [x] `docker compose up -d` from a clean clone leaves both services healthy.
+- [x] The gateway's name does not appear in the repo.

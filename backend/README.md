@@ -9,9 +9,21 @@ REST API for the Shop checkout: products, stock, customers, transactions and del
 
 - Node.js 26 (npm 11)
 
+## Local services
+
+`docker compose up -d` starts:
+
+| Service | Host port | Contents |
+|---|---|---|
+| PostgreSQL 17 | 5433 | Databases `shop` (development) and `shop_test` (e2e tests). User and password `shop` |
+| LocalStack (SQS, S3) | 4566 | Queues `payment-events` and `payment-events-dlq`, bucket `product-images` |
+
+PostgreSQL uses host port 5433 so it does not clash with a PostgreSQL installed on the machine. `docker compose ps` shows both services as healthy once they are ready.
+
 ## Getting started
 
 ```bash
+docker compose up -d
 cp .env.example .env
 npm ci
 npm run start:dev
