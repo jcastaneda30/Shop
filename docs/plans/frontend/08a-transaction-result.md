@@ -27,7 +27,7 @@ Recovery after a refresh comes in [08b](08b-checkout-recovery.md).
 
 ## Steps
 
-- [ ] **Step 1: Result screen**
+- [x] **Step 1: Result screen**
 
   Shown when `step === 'result'`. One state per status:
 
@@ -42,7 +42,7 @@ Recovery after a refresh comes in [08b](08b-checkout-recovery.md).
     - "Back to product" for every status;
     - "Try again" for failures, which starts a new checkout at `form` with a new idempotency key and the customer and shipping data kept.
 
-- [ ] **Step 2: Back to the product page**
+- [x] **Step 2: Back to the product page**
 
   "Back to product" dispatches `finishCheckout()` and refetches the product, so the stock is updated. `finishCheckout()` clears:
   - the transaction;
@@ -54,7 +54,7 @@ Recovery after a refresh comes in [08b](08b-checkout-recovery.md).
 
   After an `APPROVED` result, the page also redirects there automatically after 8 seconds. A visible countdown can be cancelled by any interaction.
 
-- [ ] **Step 3: Tests**
+- [x] **Step 3: Tests**
 
   - Each status shows its text.
   - The stock shown after going back comes from a new `GET /products/:id`.
@@ -62,7 +62,7 @@ Recovery after a refresh comes in [08b](08b-checkout-recovery.md).
   - "Try again" opens the form with the customer data and without a transaction.
   - The countdown goes back by itself after 8 seconds, and an interaction cancels it.
 
-- [ ] **Step 4: Verify and commit**
+- [x] **Step 4: Verify and commit**
 
   Run: `npm run lint && npm run typecheck && npm run build && npm run test:cov`. Check the result screen at 375 × 667 and 1280 px against the fixtures server.
 
@@ -74,5 +74,5 @@ Recovery after a refresh comes in [08b](08b-checkout-recovery.md).
 
 ## Done when
 
-- [ ] `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:cov` pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:cov` pass.
+- [x] The gateway's name does not appear in the repo.
