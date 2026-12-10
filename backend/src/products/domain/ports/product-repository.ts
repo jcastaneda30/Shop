@@ -13,4 +13,6 @@ export interface ProductRepository {
   findPage(
     query: ProductPageQuery,
   ): Promise<{ items: Product[]; totalItems: number }>;
+  /** An active product with all its images, or null when it does not exist or is inactive. */
+  findById(id: string): Promise<Product | null>;
 }

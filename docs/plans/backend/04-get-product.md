@@ -29,7 +29,7 @@
 
 ## Steps
 
-- [ ] **Step 1: Failing use case test**
+- [x] **Step 1: Failing use case test**
 
   - An active product returns `ok` with every image, sorted by position, and URLs built by the `ImageUrlBuilder`.
   - An unknown ID returns `err({ code: 'PRODUCT_NOT_FOUND' })`.
@@ -37,25 +37,25 @@
 
   Run: `npm test -- get-product`. Expected: FAIL.
 
-- [ ] **Step 2: Implement**
+- [x] **Step 2: Implement**
 
   The repository returns `null` for "not found". The use case turns it into `err`. Run the test. Expected: PASS.
 
-- [ ] **Step 3: Adapter**
+- [x] **Step 3: Adapter**
 
   `findById` uses `findFirst({ where: { id, isActive: true }, include: { images: { orderBy: { position: 'asc' } } } })`. Spec it with a mocked Prisma, covering found and not found.
 
-- [ ] **Step 4: Controller**
+- [x] **Step 4: Controller**
 
   `@Get(':id')` with `ParseUUIDPipe({ version: '4' })`. Map the output to `ProductResponseDto`. Add `PRODUCT_NOT_FOUND` → 404 to the error map. The controller spec covers 200 and 404.
 
-- [ ] **Step 5: E2E**
+- [x] **Step 5: E2E**
 
   - A seeded ID returns 200 and the images in order.
   - A random UUID returns 404 `PRODUCT_NOT_FOUND`.
   - `not-a-uuid` returns 400 `VALIDATION_ERROR`.
 
-- [ ] **Step 6: Verify and commit**
+- [x] **Step 6: Verify and commit**
 
   Run: `npm run lint && npm run build && npm run test:cov && npm run test:e2e`.
 
@@ -67,6 +67,6 @@
 
 ## Done when
 
-- [ ] The response matches the contract field by field.
-- [ ] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] The response matches the contract field by field.
+- [x] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
+- [x] The gateway's name does not appear in the repo.

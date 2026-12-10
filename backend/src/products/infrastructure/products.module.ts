@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { GetProductUseCase } from '../application/use-cases/get-product-use-case';
 import { ListProductsUseCase } from '../application/use-cases/list-products-use-case';
 import {
   IMAGE_URL_BUILDER,
@@ -21,6 +22,12 @@ import { PrismaProductRepository } from './persistence/prisma-product-repository
       provide: ListProductsUseCase,
       useFactory: (products: ProductRepository, imageUrls: ImageUrlBuilder) =>
         new ListProductsUseCase(products, imageUrls),
+      inject: [PRODUCT_REPOSITORY, IMAGE_URL_BUILDER],
+    },
+    {
+      provide: GetProductUseCase,
+      useFactory: (products: ProductRepository, imageUrls: ImageUrlBuilder) =>
+        new GetProductUseCase(products, imageUrls),
       inject: [PRODUCT_REPOSITORY, IMAGE_URL_BUILDER],
     },
   ],
