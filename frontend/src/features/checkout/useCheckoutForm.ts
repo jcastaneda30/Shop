@@ -47,7 +47,11 @@ export function useCheckoutForm() {
   const customer = useAppSelector((state) => state.checkout.customer) ?? emptyCustomer;
   const shipping = useAppSelector((state) => state.checkout.shippingAddress) ?? emptyShippingAddress;
   const isSubmitting = useAppSelector(
-    (state) => state.checkout.registration.status === 'loading' || state.checkout.tokenization.status === 'loading',
+    (state) =>
+      state.checkout.registration.status === 'loading' ||
+      state.checkout.tokenization.status === 'loading' ||
+      // A failed config load does not block: submitting retries it.
+      state.checkout.config.status === 'loading',
   );
   const cardReentryRequired = useAppSelector((state) => state.checkout.cardReentryRequired);
   // Covers the gap between registration and tokenization, where no slice status is "loading" yet.
@@ -108,7 +112,7 @@ export function useCheckoutForm() {
       return;
     }
 
-    if (inFlight.current) return;
+    if (inFlight.current || isSubmitting) return;
     inFlight.current = true;
     try {
       await registerAndTokenize();

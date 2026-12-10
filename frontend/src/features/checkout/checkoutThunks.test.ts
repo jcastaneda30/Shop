@@ -104,6 +104,7 @@ describe('fetchCheckoutConfig', () => {
       status: 'succeeded',
       data: checkoutConfigFixture,
       error: null,
+      requestId: null,
     });
   });
 
@@ -119,17 +120,52 @@ describe('fetchCheckoutConfig', () => {
       status: 'failed',
       data: null,
       error: { code: 'PAYMENT_GATEWAY_UNAVAILABLE', message: 'Gateway down' },
+      requestId: null,
     });
   });
 
-  it('does not ask again once it has the config', async () => {
+  it('asks again every time, so fees and acceptance tokens do not go stale', async () => {
     const { store, api } = createTestStore();
     api.getCheckoutConfig.mockResolvedValue(ok(checkoutConfigFixture));
     await store.dispatch(fetchCheckoutConfig());
+    api.getCheckoutConfig.mockResolvedValue(ok({ ...checkoutConfigFixture, baseFeeInCents: 1 }));
 
     await store.dispatch(fetchCheckoutConfig());
 
+    expect(api.getCheckoutConfig).toHaveBeenCalledTimes(2);
+    expect(store.getState().checkout.config.data?.baseFeeInCents).toBe(1);
+  });
+
+  it('keeps the previous config while it refreshes', async () => {
+    const { store, api } = createTestStore();
+    api.getCheckoutConfig.mockResolvedValue(ok(checkoutConfigFixture));
+    await store.dispatch(fetchCheckoutConfig());
+    api.getCheckoutConfig.mockReturnValue(new Promise(() => undefined));
+
+    void store.dispatch(fetchCheckoutConfig());
+
+    expect(store.getState().checkout.config).toMatchObject({ status: 'loading', data: checkoutConfigFixture });
+  });
+
+  it('sends one request while one is in flight', async () => {
+    const { store, api } = createTestStore();
+    api.getCheckoutConfig.mockResolvedValue(ok(checkoutConfigFixture));
+
+    await Promise.all([store.dispatch(fetchCheckoutConfig()), store.dispatch(fetchCheckoutConfig())]);
+
     expect(api.getCheckoutConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a response that is not the latest request', async () => {
+    const { store, api } = createTestStore();
+    api.getCheckoutConfig.mockReturnValue(new Promise(() => undefined));
+    void store.dispatch(fetchCheckoutConfig());
+
+    store.dispatch(fetchCheckoutConfig.fulfilled({ ...checkoutConfigFixture, baseFeeInCents: 7 }, 'stale-id'));
+    store.dispatch(fetchCheckoutConfig.rejected(null, 'stale-id', undefined, { code: 'X', message: 'x' }));
+
+    expect(store.getState().checkout.config).toMatchObject({ status: 'loading', error: null });
+    expect(store.getState().checkout.config.data?.baseFeeInCents).not.toBe(7);
   });
 });
 
@@ -208,6 +244,28 @@ describe('tokenizeCard', () => {
     expect(store.getState().checkout.tokenization.status).toBe('failed');
     expect(store.getState().checkout.tokenization.error?.code).toBe('TOKENIZATION_FAILED');
     expect(vault.get()).toBeNull();
+  });
+
+  it('clears an older token when a new attempt starts, so a failed retry leaves the vault empty', async () => {
+    const { store, gateway, vault } = storeWithConfig();
+    vault.set('tok_old');
+    gateway.tokenizeCard.mockResolvedValue(fail({ code: 'TOKENIZATION_FAILED', status: 422 }));
+
+    await store.dispatch(tokenizeCard(card));
+
+    expect(vault.get()).toBeNull();
+  });
+
+  it('refreshes a config that is not loaded yet before tokenizing', async () => {
+    const { store, api, gateway } = storeWithConfig();
+    gateway.tokenizeCard.mockResolvedValue(ok(tokenResult, 201));
+    api.getCheckoutConfig.mockResolvedValueOnce(fail({ code: 'PAYMENT_GATEWAY_UNAVAILABLE', status: 502 }));
+    await store.dispatch(fetchCheckoutConfig());
+
+    const result = await store.dispatch(tokenizeCard(card));
+
+    expect(result.meta.requestStatus).toBe('fulfilled');
+    expect(api.getCheckoutConfig).toHaveBeenCalledTimes(2);
   });
 
   it('turns an unexpected exception into a generic failure without echoing it', async () => {

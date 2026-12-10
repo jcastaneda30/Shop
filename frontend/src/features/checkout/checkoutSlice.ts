@@ -26,7 +26,13 @@ export type CheckoutState = {
   registration: { status: AsyncStatus; error: SerializableError | null };
   // The customer data the backend already has, to skip registering the same data twice.
   registeredCustomer: CustomerInput | null;
-  config: { status: AsyncStatus; data: CheckoutConfig | null; error: SerializableError | null };
+  config: {
+    status: AsyncStatus;
+    data: CheckoutConfig | null;
+    error: SerializableError | null;
+    // The latest request: answers from older ones are ignored.
+    requestId: string | null;
+  };
   // Only the brand and last four digits, for the summary. Never the card or the token.
   tokenization: {
     status: AsyncStatus;
@@ -61,7 +67,7 @@ export const initialCheckoutState: CheckoutState = {
   idempotencyKey: null,
   registration: { status: 'idle', error: null },
   registeredCustomer: null,
-  config: { status: 'idle', data: null, error: null },
+  config: { status: 'idle', data: null, error: null, requestId: null },
   tokenization: { status: 'idle', error: null, card: null },
   cardReentryRequired: false,
 };
@@ -112,17 +118,21 @@ const checkoutSlice = createSlice({
           error: action.payload ?? { code: 'UNKNOWN_ERROR', message: 'Something went wrong.' },
         };
       })
-      .addCase(fetchCheckoutConfig.pending, (state) => {
-        state.config = { ...state.config, status: 'loading', error: null };
+      .addCase(fetchCheckoutConfig.pending, (state, action) => {
+        // The previous data stays visible while it refreshes.
+        state.config = { ...state.config, status: 'loading', error: null, requestId: action.meta.requestId };
       })
       .addCase(fetchCheckoutConfig.fulfilled, (state, action) => {
-        state.config = { status: 'succeeded', data: action.payload, error: null };
+        if (state.config.requestId !== action.meta.requestId) return;
+        state.config = { status: 'succeeded', data: action.payload, error: null, requestId: null };
       })
       .addCase(fetchCheckoutConfig.rejected, (state, action) => {
+        if (state.config.requestId !== action.meta.requestId) return;
         state.config = {
           status: 'failed',
           data: null,
           error: action.payload ?? { code: 'UNKNOWN_ERROR', message: 'Something went wrong.' },
+          requestId: null,
         };
       })
       .addCase(tokenizeCard.pending, (state) => {

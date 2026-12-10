@@ -49,10 +49,8 @@ export const fetchCheckoutConfig = createAppAsyncThunk<CheckoutConfig, void>(
     return result.data;
   },
   {
-    condition: (_, { getState }) => {
-      const { status } = getState().checkout.config;
-      return status !== 'loading' && status !== 'succeeded';
-    },
+    // Fetched on every modal open so fees and acceptance tokens never go stale; one at a time.
+    condition: (_, { getState }) => getState().checkout.config.status !== 'loading',
   },
 );
 
@@ -68,7 +66,12 @@ const TOKENIZATION_FAILED = {
 export const tokenizeCard = createAppAsyncThunk<TokenizedCard, CardFields>(
   'checkout/tokenizeCard',
   async (card, { dispatch, getState, extra, rejectWithValue }) => {
-    let config = getState().checkout.config.data;
+    // An older token must never outlive a new attempt, whatever its result.
+    extra.cardTokenVault.clear();
+    // The form keeps Continue disabled while the config loads, so here it is loaded or failed:
+    // retry a failed load instead of using nothing.
+    const current = getState().checkout.config;
+    let config = current.status === 'succeeded' ? current.data : null;
     if (!config) {
       const loaded = await dispatch(fetchCheckoutConfig());
       if (!fetchCheckoutConfig.fulfilled.match(loaded)) return rejectWithValue(TOKENIZATION_FAILED);

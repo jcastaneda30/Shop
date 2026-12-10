@@ -219,6 +219,53 @@ describe('CheckoutModal', () => {
       expect(JSON.stringify(store.getState())).not.toContain('tok_secret_1');
     });
 
+    it('keeps Continue disabled until the config loaded, then tokenizes', async () => {
+      const { api, gateway, store } = renderCheckout();
+      let finish: (value: Awaited<ReturnType<FakeApi['getCheckoutConfig']>>) => void = () => undefined;
+      api.getCheckoutConfig.mockReturnValue(new Promise((done) => (finish = done)));
+      await openModal();
+      await fillCustomerAndShipping();
+      await fillCard();
+
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+      await submit();
+      expect(gateway.tokenizeCard).not.toHaveBeenCalled();
+      finish(ok(checkoutConfigFixture));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled());
+      await submit();
+
+      await waitFor(() => expect(store.getState().checkout.step).toBe('summary'));
+      expect(gateway.tokenizeCard).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets the customer retry when the config failed to load', async () => {
+      const { api, store } = renderCheckout();
+      api.getCheckoutConfig
+        .mockResolvedValueOnce(fail({ code: 'PAYMENT_GATEWAY_UNAVAILABLE', status: 502 }))
+        .mockResolvedValue(ok(checkoutConfigFixture));
+      await openModal();
+      await fillCustomerAndShipping();
+      await fillCard();
+
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+      await submit();
+
+      await waitFor(() => expect(store.getState().checkout.step).toBe('summary'));
+      expect(api.getCheckoutConfig).toHaveBeenCalledTimes(2);
+    });
+
+    it('fetches the config again each time the modal opens', async () => {
+      const { api, store } = renderCheckout();
+      await openModal();
+      await waitFor(() => expect(api.getCheckoutConfig).toHaveBeenCalledTimes(1));
+      store.dispatch(goToStep('idle'));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Checkout' })).not.toBeInTheDocument());
+
+      store.dispatch(goToStep('form'));
+
+      await waitFor(() => expect(api.getCheckoutConfig).toHaveBeenCalledTimes(2));
+    });
+
     it('never persists a card field or the token', async () => {
       const { store } = renderCheckout();
       await openModal();
