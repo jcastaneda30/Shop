@@ -111,18 +111,14 @@ describe('PaymentGatewayAdapter', () => {
       });
     });
 
-    it('keeps the tokens for 5 minutes', async () => {
+    it('asks the gateway for new tokens every time, because each token pays only once', async () => {
       fetchMock.mockImplementation(() =>
         Promise.resolve(jsonResponse(200, merchantBody)),
       );
 
       await adapter.getAcceptanceTokens();
-      now = new Date('2026-12-10T10:04:59Z');
       await adapter.getAcceptanceTokens();
-      expect(fetchMock).toHaveBeenCalledTimes(1);
 
-      now = new Date('2026-12-10T10:05:00Z');
-      await adapter.getAcceptanceTokens();
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
   });

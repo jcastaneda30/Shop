@@ -17,7 +17,8 @@ import { IntegritySignature } from './integrity-signature';
 import type { PaymentGatewayHttpClient } from './payment-gateway-http-client';
 import { PaymentGatewayMapper } from './payment-gateway-mapper';
 
-const ACCEPTANCE_CACHE_MS = 5 * 60 * 1000;
+// The tokenization key changes rarely; acceptance tokens are never cached (see getAcceptanceTokens).
+const TOKENIZATION_KEY_CACHE_MS = 5 * 60 * 1000;
 const UNAVAILABLE: PaymentGatewayUnavailable = {
   code: 'PAYMENT_GATEWAY_UNAVAILABLE',
 };
@@ -25,10 +26,6 @@ const UNAVAILABLE: PaymentGatewayUnavailable = {
 /** Implements the PaymentGateway port with HTTP calls to the gateway's sandbox. */
 export class PaymentGatewayAdapter implements PaymentGateway {
   private readonly logger = new Logger(PaymentGatewayAdapter.name);
-  private acceptanceCache: {
-    tokens: AcceptanceTokens;
-    expiresAt: number;
-  } | null = null;
   private tokenizationKeyCache: { key: string; expiresAt: number } | null =
     null;
 
@@ -41,11 +38,8 @@ export class PaymentGatewayAdapter implements PaymentGateway {
   async getAcceptanceTokens(): Promise<
     Result<AcceptanceTokens, PaymentGatewayUnavailable>
   > {
-    // Cached so that every checkout page view does not call the gateway.
-    const nowMs = this.clock.now().getTime();
-    if (this.acceptanceCache && nowMs < this.acceptanceCache.expiresAt) {
-      return ok(this.acceptanceCache.tokens);
-    }
+    // Not cached: the gateway accepts each acceptance token for one payment only, so every
+    // checkout needs fresh ones (a reused token is rejected with 422).
     const response = await this.http.get(
       '/merchants/info',
       'public-key-header',
@@ -56,7 +50,6 @@ export class PaymentGatewayAdapter implements PaymentGateway {
       this.logger.warn('Unexpected merchant answer from the payment gateway');
       return err(UNAVAILABLE);
     }
-    this.acceptanceCache = { tokens, expiresAt: nowMs + ACCEPTANCE_CACHE_MS };
     return ok(tokens);
   }
 
@@ -82,7 +75,10 @@ export class PaymentGatewayAdapter implements PaymentGateway {
       );
       return err(UNAVAILABLE);
     }
-    this.tokenizationKeyCache = { key, expiresAt: nowMs + ACCEPTANCE_CACHE_MS };
+    this.tokenizationKeyCache = {
+      key,
+      expiresAt: nowMs + TOKENIZATION_KEY_CACHE_MS,
+    };
     return ok(key);
   }
 
