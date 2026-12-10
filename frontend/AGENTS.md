@@ -113,7 +113,7 @@ Import from `src` with the `@/` alias, for example `import { Button } from '@/co
 - Tests, fixtures and examples use only well-known fake card numbers that pass Luhn (for example `4242 4242 4242 4242` VISA, `5555 5555 5555 4444` MasterCard). Never use a real card number, and never relax the validation to make a test pass.
 - Payment flow. The step-by-step details are in [docs/card-data-security.md](docs/card-data-security.md):
   1. When the modal opens, get the public key, the acceptance tokens with their terms links and the fees from our backend (`GET /checkout/config`).
-  2. On modal submit, register the customer (`POST /customers`), then encrypt the card data with the gateway's tokenization key and request a single-use token from the gateway, using the public key (FE-04).
+  2. On modal submit, register the customer (`POST /customers`), then encrypt the card data with the tokenization key from `GET /checkout/config` and request a single-use token from the gateway, using the public key (FE-04).
   3. The summary (FE-05) shows the backend's quote (`GET /products/:id/quote`). The customer must accept both terms (checkboxes with their links) before paying.
   4. Pay with a single `POST /transactions` that carries the card token, the acceptance tokens and the `Idempotency-Key` (FE-06). Then poll `GET /transactions/:id`.
 - Prevent double payment in three places:

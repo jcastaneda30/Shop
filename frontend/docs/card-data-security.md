@@ -6,9 +6,9 @@ Card data is typed in the browser and sent **directly from the browser to the pa
 
 ## Flow
 
-1. When the checkout modal opens, `GET /checkout/config` (our backend) returns the **public key**, the fees and the acceptance tokens. They live in `checkout.config`, which is not persisted.
+1. When the checkout modal opens, `GET /checkout/config` (our backend) returns the **public key**, the **tokenization key** (the gateway's RSA public key, PEM; the browser cannot read it from the gateway itself because of CORS), the fees and the acceptance tokens. They live in `checkout.config`, which is not persisted.
 2. On submit, the customer is registered (`POST /customers`, no card field). Then `tokenizeCard` runs in the browser:
-   1. `GET {VITE_PAYMENT_GATEWAY_URL}/tokens/keys/tokenization` with `Authorization: Bearer <public key>` returns the tokenization encryption key (PEM).
+   1. The tokenization key (PEM) comes from `checkout.config.tokenizationKey`; the browser does not call the gateway to get it.
    2. The card data (`number`, `cvc`, `exp_month`, `exp_year`, `card_holder`) is encrypted as a compact JWE (`RSA-OAEP-256` + `A256GCM`, with `jose`).
    3. `POST {VITE_PAYMENT_GATEWAY_URL}/tokens/cards` with `{ "payload": "<JWE>" }` returns `data.id` (the single-use token), `data.brand` and `data.last_four`.
 3. The token goes into the in-memory vault (a closure created in `main.tsx`, injected as a thunk extra argument). Redux gets only the brand and the last four digits, and the step becomes `summary`.

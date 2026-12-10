@@ -115,11 +115,29 @@ let referenceCounter = 0;
 
 // ---------------------------------------------------------------- payment gateway imitation
 
+// Manual sandbox check: FIXTURES_GATEWAY_PUBLIC_KEY and FIXTURES_GATEWAY_URL together make the config
+// serve the real gateway's public key and tokenization key (fetched once here, like the backend does).
+// Otherwise the config serves the imitation's own key, so the default flow works offline.
+let configPublicKey = checkoutConfigFixture.publicKey;
+let configTokenizationKey;
+const gatewayPublicKey = process.env.FIXTURES_GATEWAY_PUBLIC_KEY;
+const gatewayUrl = process.env.FIXTURES_GATEWAY_URL;
+if (gatewayPublicKey && gatewayUrl) {
+  const keyResponse = await fetch(`${gatewayUrl.replace(/\/+$/, '')}/tokens/keys/tokenization`, {
+    headers: { Authorization: `Bearer ${gatewayPublicKey}` },
+  });
+  if (!keyResponse.ok) throw new Error(`The gateway did not return the tokenization key (HTTP ${keyResponse.status}).`);
+  configPublicKey = gatewayPublicKey;
+  configTokenizationKey = (await keyResponse.json()).data.publicKey;
+}
+
 const { publicKey: tokenizationPublicKey, privateKey: tokenizationPrivateKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
   publicKeyEncoding: { type: 'spki', format: 'pem' },
   privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
 });
+configTokenizationKey ??= tokenizationPublicKey;
+
 
 function base64UrlDecode(value) {
   return Buffer.from(value, 'base64url');
@@ -311,10 +329,7 @@ async function handle(request, response) {
 
   // GET /checkout/config
   if (method === 'GET' && url.pathname === '/checkout/config') {
-    // FIXTURES_GATEWAY_PUBLIC_KEY lets a manual check tokenize against the real sandbox
-    // (with VITE_PAYMENT_GATEWAY_URL pointing at it) instead of the imitation under /gateway.
-    const publicKey = process.env.FIXTURES_GATEWAY_PUBLIC_KEY ?? checkoutConfigFixture.publicKey;
-    return send(response, 200, { ...checkoutConfigFixture, publicKey });
+    return send(response, 200, { ...checkoutConfigFixture, publicKey: configPublicKey, tokenizationKey: configTokenizationKey });
   }
 
   // POST /customers

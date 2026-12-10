@@ -34,10 +34,12 @@ npm run dev:fixtures
 VITE_API_URL=http://localhost:3001 VITE_PAYMENT_GATEWAY_URL=http://localhost:3001/gateway npm run dev
 ```
 
-To check the card tokenization against the payment gateway's real sandbox, start the fixtures server with the sandbox public key and point the app at the sandbox URL. Both values come from the test instructions, never from the repo:
+`GET /checkout/config` also returns `tokenizationKey`: by default the imitation's own RSA public key, so the card form works offline.
+
+To check the card tokenization against the payment gateway's real sandbox, start the fixtures server with the sandbox public key and API URL, and point the app at the same URL. At startup the server fetches the tokenization key once (`GET <sandbox API URL>/tokens/keys/tokenization`, with the public key as Bearer) and serves it in the config, as the backend does, because the browser cannot read that endpoint. Both values come from the test instructions, never from the repo:
 
 ```bash
-FIXTURES_GATEWAY_PUBLIC_KEY=<sandbox public key> npm run dev:fixtures
+FIXTURES_GATEWAY_PUBLIC_KEY=<sandbox public key> FIXTURES_GATEWAY_URL=<sandbox API URL> npm run dev:fixtures
 # in another terminal
 VITE_API_URL=http://localhost:3001 VITE_PAYMENT_GATEWAY_URL=<sandbox API URL> npm run dev
 ```
