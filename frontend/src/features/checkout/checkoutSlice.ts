@@ -1,26 +1,12 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import type { AsyncStatus, SerializableError } from '@/lib/asyncState';
+import type { CustomerDraft, ShippingAddressDraft } from '@/lib/formValidation';
 import type { TransactionStatus } from '@/services/apiTypes';
+import { registerCustomer } from './checkoutThunks';
 
 export type CheckoutStep = 'idle' | 'form' | 'summary' | 'paying' | 'result';
 
-export type CustomerDraft = {
-  fullName: string;
-  email: string;
-  phone: string;
-};
-
-// What the customer typed in the form. Optional fields are empty strings here and are
-// left out of the request when they are empty.
-export type ShippingAddressDraft = {
-  recipientName: string;
-  recipientPhone: string;
-  addressLine1: string;
-  addressLine2: string;
-  city: string;
-  region: string;
-  postalCode: string;
-  country: 'CO';
-};
+export type { CustomerDraft, ShippingAddressDraft };
 
 export type TransactionSnapshot = {
   id: string;
@@ -36,6 +22,21 @@ export type CheckoutState = {
   shippingAddress: ShippingAddressDraft | null;
   transaction: TransactionSnapshot | null;
   idempotencyKey: string | null;
+  // Not persisted from here on.
+  registration: { status: AsyncStatus; error: SerializableError | null };
+};
+
+const emptyCustomer: CustomerDraft = { fullName: '', email: '', phone: '' };
+
+const emptyShippingAddress: ShippingAddressDraft = {
+  recipientName: '',
+  recipientPhone: '',
+  addressLine1: '',
+  addressLine2: '',
+  city: '',
+  region: '',
+  postalCode: '',
+  country: 'CO',
 };
 
 export const initialCheckoutState: CheckoutState = {
@@ -47,6 +48,7 @@ export const initialCheckoutState: CheckoutState = {
   shippingAddress: null,
   transaction: null,
   idempotencyKey: null,
+  registration: { status: 'idle', error: null },
 };
 
 const checkoutSlice = createSlice({
@@ -61,6 +63,15 @@ const checkoutSlice = createSlice({
     goToStep(state, action: PayloadAction<CheckoutStep>) {
       state.step = action.payload;
     },
+    saveCustomer(state, action: PayloadAction<Partial<CustomerDraft>>) {
+      state.customer = { ...emptyCustomer, ...state.customer, ...action.payload };
+    },
+    saveShippingAddress(state, action: PayloadAction<Partial<ShippingAddressDraft>>) {
+      state.shippingAddress = { ...emptyShippingAddress, ...state.shippingAddress, ...action.payload };
+    },
+    customerRegistered(state, action: PayloadAction<string>) {
+      state.customerId = action.payload;
+    },
     resetCheckout(state) {
       return {
         ...initialCheckoutState,
@@ -70,7 +81,24 @@ const checkoutSlice = createSlice({
       };
     },
   },
+  extraReducers: (builder) => {
+    builder
+      .addCase(registerCustomer.pending, (state) => {
+        state.registration = { status: 'loading', error: null };
+      })
+      .addCase(registerCustomer.fulfilled, (state, action) => {
+        state.registration = { status: 'succeeded', error: null };
+        state.customerId = action.payload.id;
+      })
+      .addCase(registerCustomer.rejected, (state, action) => {
+        state.registration = {
+          status: 'failed',
+          error: action.payload ?? { code: 'UNKNOWN_ERROR', message: 'Something went wrong.' },
+        };
+      });
+  },
 });
 
-export const { startCheckout, goToStep, resetCheckout } = checkoutSlice.actions;
+export const { startCheckout, goToStep, saveCustomer, saveShippingAddress, customerRegistered, resetCheckout } =
+  checkoutSlice.actions;
 export const checkoutReducer = checkoutSlice.reducer;
