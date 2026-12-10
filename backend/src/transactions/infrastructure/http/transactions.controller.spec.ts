@@ -6,13 +6,16 @@ import {
 } from '../../../../test/support/transaction-fixtures';
 import { err, ok } from '../../../shared/domain/result';
 import { toTransactionView } from '../../application/transaction-view';
+import type { GetTransactionUseCase } from '../../application/use-cases/get-transaction-use-case';
 import type { CreateAndPayTransactionUseCase } from '../../application/use-cases/create-and-pay-transaction-use-case';
 import { TransactionsController } from './transactions.controller';
 
 describe('TransactionsController', () => {
   const createAndPay = { execute: jest.fn() };
+  const getTransaction = { execute: jest.fn() };
   const controller = new TransactionsController(
     createAndPay as unknown as CreateAndPayTransactionUseCase,
+    getTransaction as unknown as GetTransactionUseCase,
   );
   const body = {
     productId: 'p1',
@@ -70,6 +73,23 @@ describe('TransactionsController', () => {
       } as unknown as Response),
     ).rejects.toMatchObject({
       status,
+    } as Partial<HttpException>);
+  });
+
+  it('GET /transactions/:id returns the transaction, or 404', async () => {
+    getTransaction.execute.mockResolvedValueOnce(ok(transaction));
+    getTransaction.execute.mockResolvedValueOnce(
+      err({ code: 'TRANSACTION_NOT_FOUND' }),
+    );
+
+    expect(await controller.get(transaction.id)).toMatchObject({
+      id: transaction.id,
+    });
+    expect(getTransaction.execute).toHaveBeenCalledWith({
+      transactionId: transaction.id,
+    });
+    await expect(controller.get(transaction.id)).rejects.toMatchObject({
+      status: 404,
     } as Partial<HttpException>);
   });
 });

@@ -10,6 +10,8 @@ import {
   stockOf,
   type TransactionBody,
 } from './support/checkout-helpers';
+import request from 'supertest';
+import { PrismaService } from '../src/shared/infrastructure/prisma/prisma.service';
 import { createTestApp } from './support/create-test-app';
 import { FakePaymentGateway } from './support/fake-payment-gateway';
 
@@ -195,6 +197,68 @@ describe('Transactions (e2e)', () => {
       const response = await postTransaction(app, body()).expect(404);
 
       expect(response.body).toMatchObject({ code });
+    });
+  });
+
+  describe('GET /transactions/:id', () => {
+    const get = (id: string) =>
+      request(app.getHttpServer()).get(`/transactions/${id}`);
+
+    const createPaid = async () => {
+      const response = await postTransaction(
+        app,
+        purchaseBody(PRODUCTS.powerBank, customerId),
+      ).expect(201);
+      const transaction = response.body as TransactionBody;
+      // The fake gateway names each payment after its reference.
+      return { transaction, externalPaymentId: `ext-${transaction.reference}` };
+    };
+
+    it('syncs APPROVED: one delivery, the stock stays reserved, and a final transaction is not sent to the gateway again', async () => {
+      const stockBefore = await stockOf(app, PRODUCTS.powerBank);
+      const { transaction, externalPaymentId } = await createPaid();
+      gateway.scriptStatus(externalPaymentId, 'APPROVED');
+
+      const first = await get(transaction.id).expect(200);
+      const requestsAfterFirst = gateway.statusRequests.length;
+      const second = await get(transaction.id).expect(200);
+
+      expect(first.body).toMatchObject({
+        status: 'APPROVED',
+        deliveryId: expect.any(String) as string,
+      });
+      expect(second.body).toEqual(first.body);
+      expect(gateway.statusRequests.length).toBe(requestsAfterFirst);
+      const prisma = app.get(PrismaService);
+      expect(
+        await prisma.delivery.count({
+          where: { transactionId: transaction.id },
+        }),
+      ).toBe(1);
+      expect(await stockOf(app, PRODUCTS.powerBank)).toBe(stockBefore - 1);
+    });
+
+    it('syncs DECLINED without a delivery and leaves the stock to the release job', async () => {
+      const { transaction, externalPaymentId } = await createPaid();
+      gateway.scriptStatus(externalPaymentId, 'DECLINED', 'Insufficient funds');
+
+      const response = await get(transaction.id).expect(200);
+
+      expect(response.body).toMatchObject({
+        status: 'DECLINED',
+        statusMessage: 'Insufficient funds',
+        deliveryId: null,
+      });
+      const stored = await app
+        .get(PrismaService)
+        .transaction.findUniqueOrThrow({ where: { id: transaction.id } });
+      expect(stored.stockReleasedAt).toBeNull();
+    });
+
+    it('answers 404 for an unknown ID and 400 for a malformed one', async () => {
+      const unknown = await get(randomUUID()).expect(404);
+      expect(unknown.body).toMatchObject({ code: 'TRANSACTION_NOT_FOUND' });
+      await get('not-a-uuid').expect(400);
     });
   });
 });

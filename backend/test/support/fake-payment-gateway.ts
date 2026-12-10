@@ -8,6 +8,7 @@ import type {
   CreatedPayment,
   PaymentGateway,
   PaymentRequest,
+  PaymentStatus,
 } from '../../src/checkout/domain/ports/payment-gateway';
 
 export const UNAVAILABLE: PaymentGatewayUnavailable = {
@@ -50,9 +51,32 @@ export class FakePaymentGateway implements PaymentGateway {
     const answer =
       this.nextPayment ??
       ok({
-        externalPaymentId: `ext-${this.createdPayments.length}-${request.reference}`,
+        externalPaymentId: `ext-${request.reference}`,
         status: 'PENDING' as const,
       });
     return Promise.resolve(answer);
+  }
+
+  /** Statuses by external payment ID. A payment without one is still PENDING. */
+  readonly paymentStatuses = new Map<
+    string,
+    Result<PaymentStatus, PaymentGatewayUnavailable>
+  >();
+  readonly statusRequests: string[] = [];
+
+  scriptStatus(
+    externalPaymentId: string,
+    status: PaymentStatus['status'],
+    statusMessage: string | null = null,
+  ): void {
+    this.paymentStatuses.set(externalPaymentId, ok({ status, statusMessage }));
+  }
+
+  getPaymentStatus(externalPaymentId: string) {
+    this.statusRequests.push(externalPaymentId);
+    return Promise.resolve(
+      this.paymentStatuses.get(externalPaymentId) ??
+        ok({ status: 'PENDING' as const, statusMessage: null }),
+    );
   }
 }

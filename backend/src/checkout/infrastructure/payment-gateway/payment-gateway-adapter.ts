@@ -11,6 +11,7 @@ import type {
   CreatedPayment,
   PaymentGateway,
   PaymentRequest,
+  PaymentStatus,
 } from '../../domain/ports/payment-gateway';
 import { IntegritySignature } from './integrity-signature';
 import type { PaymentGatewayHttpClient } from './payment-gateway-http-client';
@@ -95,6 +96,18 @@ export class PaymentGatewayAdapter implements PaymentGateway {
     }
     const payment =
       status < 300 ? PaymentGatewayMapper.toCreatedPayment(body) : null;
+    return payment ? ok(payment) : err(UNAVAILABLE);
+  }
+
+  async getPaymentStatus(
+    externalPaymentId: string,
+  ): Promise<Result<PaymentStatus, PaymentGatewayUnavailable>> {
+    const response = await this.http.get(
+      `/transactions/${encodeURIComponent(externalPaymentId)}`,
+      'private-bearer',
+    );
+    if (!response.ok || response.value.status !== 200) return err(UNAVAILABLE);
+    const payment = PaymentGatewayMapper.toPaymentStatus(response.value.body);
     return payment ? ok(payment) : err(UNAVAILABLE);
   }
 }
