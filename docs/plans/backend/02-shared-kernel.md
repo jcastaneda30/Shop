@@ -34,7 +34,7 @@
 
 ## Steps
 
-- [ ] **Step 1: Failing tests for `Result`**
+- [x] **Step 1: Failing tests for `Result`**
 
   `result.spec.ts` covers:
   - `ok`, `err`, `isOk`, `isErr`;
@@ -45,7 +45,7 @@
 
   Run: `npm test -- result`. Expected: FAIL.
 
-- [ ] **Step 2: Implement `Result`**
+- [x] **Step 2: Implement `Result`**
 
   ```ts
   export type Ok<T> = { readonly ok: true; readonly value: T };
@@ -58,7 +58,7 @@
 
   No library. Run the tests. Expected: PASS with 100 % coverage of the file.
 
-- [ ] **Step 3: Failing tests for the error mapping**
+- [x] **Step 3: Failing tests for the error mapping**
 
   `error-status-map.spec.ts` checks every code in the contract's error table against its status, and that an unknown code maps to 500.
 
@@ -66,11 +66,11 @@
   - `ok` returns the mapped DTO with the given success status;
   - `err` throws an `HttpException` whose body is `{ statusCode, code, message, details? }`.
 
-- [ ] **Step 4: Implement the mapping**
+- [x] **Step 4: Implement the mapping**
 
   `ERROR_STATUS: Record<string, HttpStatus>` is the only place in the code where an error code meets an HTTP status. Each feature adds its codes here when it introduces them.
 
-- [ ] **Step 5: Exception filters**
+- [x] **Step 5: Exception filters**
 
   - `AllExceptionsFilter`: anything unexpected becomes `500 INTERNAL_ERROR`, with no stack and no message from the error. The error is logged with Nest's `Logger`, with request bodies redacted.
   - `HttpException`s keep their status and the contract body.
@@ -78,20 +78,20 @@
 
   Specs cover each branch.
 
-- [ ] **Step 6: Validation pipe**
+- [x] **Step 6: Validation pipe**
 
   Install `class-validator` and `class-transformer`. In `main.ts`, register `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true, exceptionFactory })`. `exceptionFactory` builds `400 VALIDATION_ERROR` with `details.fields` (a field path such as `shippingAddress.city` and the failed constraints).
 
   Test it with a small DTO, including a nested one with `@ValidateNested()` and `@Type()`, and an extra field `totalInCents` that must be rejected.
 
-- [ ] **Step 7: Idempotency key decorator and pipe**
+- [x] **Step 7: Idempotency key decorator and pipe**
 
   - `@IdempotencyKey()` reads the `Idempotency-Key` header.
   - `IdempotencyKeyPipe` checks that it is a UUID v4, and otherwise throws `400 IDEMPOTENCY_KEY_REQUIRED`.
 
   Specs cover a missing header, an invalid value and a valid one. [08](08-create-and-pay-transaction.md) uses them.
 
-- [ ] **Step 8: Security headers and CORS**
+- [x] **Step 8: Security headers and CORS**
 
   - Install `helmet` and register it in `main.ts`.
   - `enableCors({ origin: config.corsOrigin, methods: ['GET', 'POST'], allowedHeaders: ['Content-Type', 'Idempotency-Key'] })`.
@@ -102,7 +102,7 @@
   - `GET /health` returns helmet's headers (`strict-transport-security`, `x-content-type-options`).
   - An unknown route returns the contract error body with 404.
 
-- [ ] **Step 9: Verify and commit**
+- [x] **Step 9: Verify and commit**
 
   Run: `npm run lint && npm run build && npm run test:cov && npm run test:e2e`. Expected: all PASS.
 
@@ -119,7 +119,7 @@
 
 ## Done when
 
-- [ ] `Result` and the error mapping are 100 % covered.
-- [ ] No error code is mapped to a status outside `error-status-map.ts`.
-- [ ] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] `Result` and the error mapping are 100 % covered.
+- [x] No error code is mapped to a status outside `error-status-map.ts`.
+- [x] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
+- [x] The gateway's name does not appear in the repo.
