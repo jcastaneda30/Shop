@@ -1,6 +1,6 @@
 # Frontend 01a — API client, types, guards and fixtures
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Give the rest of the frontend one typed way to talk to the backend:
 - a TypeScript type and a hand-written type guard for every contract response;
@@ -29,11 +29,11 @@ All of [../api-contract.md](../api-contract.md): the shared shapes, the error bo
 
 ## Steps
 
-- [ ] **Step 1: API types and guards**
+- [x] **Step 1: API types and guards**
 
   One type and one hand-written guard per contract response (`isProductPage`, `isProduct`, `isQuote`, `isCheckoutConfig`, `isCustomer`, `isTransaction`, `isDelivery`, `isApiError`). Tests feed each guard its fixture (true) and broken copies (false).
 
-- [ ] **Step 2: API client**
+- [x] **Step 2: API client**
 
   `createApiClient(baseUrl, fetchImpl)` has one method per endpoint. Each method returns `Promise<ApiResult<T>>`, which is `{ ok: true, data, status } | { ok: false, error: { code, message, status } }`.
   - It never throws for HTTP errors.
@@ -43,7 +43,7 @@ All of [../api-contract.md](../api-contract.md): the shared shapes, the error bo
 
   Tests use a fake `fetch`: success, contract error body, invalid body, network error, and the header sent.
 
-- [ ] **Step 3: Verify and commit**
+- [x] **Step 3: Verify and commit**
 
   Run: `npm run lint && npm run typecheck && npm run build && npm run test:cov`.
 
@@ -58,5 +58,5 @@ All of [../api-contract.md](../api-contract.md): the shared shapes, the error bo
 
 ## Done when
 
-- [ ] `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:cov` (≥ 80 %) pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:cov` (≥ 80 %) pass.
+- [x] The gateway's name does not appear in the repo.
