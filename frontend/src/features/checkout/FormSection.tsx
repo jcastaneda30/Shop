@@ -12,7 +12,7 @@ export function FormSection({ title, action, children }: FormSectionProps) {
   return (
     <fieldset className="relative flex min-w-0 flex-col gap-3">
       <legend className="mb-3 font-heading text-base font-semibold">{title}</legend>
-      {action && <div className="absolute top-0 right-0 flex h-6 items-center">{action}</div>}
+      {action && <div className="absolute -top-9 right-0 flex h-6 items-center">{action}</div>}
       {children}
     </fieldset>
   );
