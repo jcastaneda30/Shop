@@ -9,11 +9,12 @@ REST API for a checkout where a customer buys a product with a credit card throu
 | Source of truth | Path |
 |---|---|
 | Requirements and evaluation rubric | [../application_requeriments.md](../application_requeriments.md) (moves to `docs/requirements.md` in phase 0) |
-| Roadmap and backend use cases (UC-01 to UC-10) | [../docs/superpowers/plans/2026-12-09-roadmap.md](../docs/superpowers/plans/2026-12-09-roadmap.md) |
+| Work plan: one file per task, backend use cases UC-01 to UC-12 | [../docs/plans/backend/](../docs/plans/backend/README.md) |
+| API contract shared with the frontend | [../docs/plans/api-contract.md](../docs/plans/api-contract.md) |
 | Detailed plan per phase | `../docs/superpowers/plans/` |
 | Data model, enums and business rules | [docs/database/README.md](docs/database/README.md) |
 
-Before you implement a use case, find its UC-xx ID in the roadmap and its plan. If no plan exists, write one in `docs/superpowers/plans/` first.
+Before you implement a use case, find its task file in `docs/plans/backend/` and the endpoints it implements in the API contract. If the contract has to change, change it first in its own pull request.
 
 ## Hard rules
 
@@ -35,11 +36,15 @@ These come from the requirements. Breaking any of them fails the evaluation.
 - PostgreSQL, run locally with `docker-compose.yml`.
 - Prisma ORM: schema, migrations, seed and client.
 - `class-validator` and `class-transformer` for request DTOs, with Nest's `ValidationPipe`.
-- `helmet` and CORS configured in `main.ts`.
+- `helmet` and CORS configured in `main.ts`; `@nestjs/throttler` for rate limiting.
+- `@nestjs/swagger` for the public API docs at `/docs`.
+- AWS SDK v3: `@aws-sdk/client-sqs` (payment events) and `@aws-sdk/client-s3` (image upload script only).
+- LocalStack in `docker-compose.yml` for SQS and S3 in local development and e2e tests.
 - Jest + `ts-jest`, Supertest for e2e.
 - ESLint + Prettier.
+- Deployment: Docker image on AWS ECS Fargate, defined with AWS CDK in `../infra/`.
 
-Prisma, Docker Compose, validation and helmet are added in phase 1. Until then, the commands that use them do not exist yet.
+Each tool is added by the task that first needs it (see `docs/plans/backend/`). Until then, the commands that use it do not exist yet.
 
 ## Commands
 
@@ -48,11 +53,12 @@ Run them from `backend/`. Requires Node 26 and npm 11.
 | Task | Command |
 |---|---|
 | Install | `npm ci` |
-| Start the database | `docker compose up -d` |
+| Start PostgreSQL and LocalStack | `docker compose up -d` |
 | Dev server | `npm run start:dev` |
 | Create and apply a migration | `npx prisma migrate dev --name <change>` |
 | Regenerate the Prisma client | `npx prisma generate` |
 | Seed the products | `npx prisma db seed` |
+| Upload the product images to the bucket | `npm run seed:images` |
 | Unit tests | `npm test` |
 | Coverage (fails below 80 %) | `npm run test:cov` |
 | E2E tests | `npm run test:e2e` |
@@ -76,11 +82,14 @@ infrastructure  ──►  application  ──►  domain
 |---|---|---|
 | `domain/` | Entities, value objects, domain errors, port interfaces | Only `domain/` (its own module or `shared/domain`). No Nest, no Prisma, no HTTP, no `process.env`. |
 | `application/` | Use cases (`*-use-case.ts`) and their input/output types | `domain/`. No Nest, no Prisma, no HTTP, no `process.env`. |
-| `infrastructure/` | Controllers, request DTOs, Prisma repositories, mappers, gateway adapter, config, Nest modules | Everything. It implements the ports and wires the use cases. |
+| `infrastructure/` | Controllers, request and response DTOs, the SQS consumer, the scheduler, Prisma repositories, mappers, the gateway adapter, config, Nest modules | Everything. It implements the ports and wires the use cases. |
 
 - **Ports** are TypeScript interfaces in `domain/ports/`. There are two kinds:
   - Driven ports (outgoing): repositories (`ProductRepository`, `TransactionRepository`) and external services (`PaymentGateway`, `Clock`, `IdGenerator`).
-  - Driving ports (incoming): the use cases themselves. Controllers call a use case's `execute` method and nothing else.
+  - Driving ports (incoming): the use cases themselves. Three kinds of driving adapters call a use case's `execute` method and nothing else:
+    - HTTP controllers;
+    - the SQS consumer of payment events (`infrastructure/messaging/`);
+    - the stock release scheduler (`infrastructure/scheduling/`).
 - **Adapters** live in `infrastructure/` and implement a port: `PrismaProductRepository implements ProductRepository`, `PaymentGatewayAdapter implements PaymentGateway`.
 - Use cases receive their ports through the constructor, typed with the port interface, never with the adapter class.
 - Domain and application code is plain TypeScript, with no decorators. The Nest module of each feature wires it with injection tokens and factory providers:
@@ -103,7 +112,7 @@ infrastructure  ──►  application  ──►  domain
 
 - Injection tokens are `Symbol`s exported next to their port: `export const PRODUCT_REPOSITORY = Symbol('ProductRepository');`.
 - Entities enforce their own invariants (a quantity is a positive integer, a status moves only from `PENDING` to a final status). Creating or changing an entity in an invalid way returns a failed `Result`.
-- A use case may call another use case only through its class (for example UC-06 calls UC-07 to finalize a transaction), injected like any other dependency.
+- A use case may call another use case only through its class (for example UC-08 and UC-11 call UC-09 to finalize a transaction), injected like any other dependency.
 
 ## Folder structure
 
@@ -111,7 +120,9 @@ infrastructure  ──►  application  ──►  domain
 prisma/
   schema.prisma        Prisma schema: the single source of the database structure
   migrations/          generated by `prisma migrate dev`, versioned, never edited by hand
-  seed.ts              dummy products and images
+  seed.ts              dummy products and image keys
+  seed-images/         the WebP files uploaded to the bucket by `npm run seed:images`
+localstack/            init script: queues and bucket for local development
 src/
   main.ts              bootstrap: ValidationPipe, helmet, CORS
   app.module.ts        imports the feature modules
@@ -130,8 +141,11 @@ src/
     application/
       use-cases/       get-product-use-case.ts and its spec
     infrastructure/
-      http/            products.controller.ts, request and response DTOs
+      http/            products.controller.ts, dto/ (request and response DTOs)
       persistence/     prisma-product-repository.ts, product-mapper.ts
+      payment-gateway/ payment-gateway-adapter.ts (checkout only)
+      messaging/       sqs-payment-events-consumer.ts (transactions only)
+      scheduling/      stock-release-scheduler.ts (transactions only)
       <feature>.module.ts
   health/              health check (infrastructure only)
 test/                  e2e tests (`*.e2e-spec.ts`)
@@ -143,21 +157,23 @@ Each feature owns its domain, application and infrastructure. A feature may impo
 
 - One use case per file, named after its action with the `-use-case` suffix:
 
-  | ID | File | Class |
-  |---|---|---|
-  | UC-01 | `list-products-use-case.ts` | `ListProductsUseCase` |
-  | UC-02 | `get-product-use-case.ts` | `GetProductUseCase` |
-  | UC-03 | `get-checkout-config-use-case.ts` | `GetCheckoutConfigUseCase` |
-  | UC-04 | `create-transaction-use-case.ts` | `CreateTransactionUseCase` |
-  | UC-05 | `pay-transaction-use-case.ts` | `PayTransactionUseCase` |
-  | UC-06 | `sync-transaction-status-use-case.ts` | `SyncTransactionStatusUseCase` |
-  | UC-07 | `finalize-transaction-use-case.ts` | `FinalizeTransactionUseCase` |
-  | UC-08 | `get-customer-use-case.ts` | `GetCustomerUseCase` |
-  | UC-09 | `get-delivery-use-case.ts` | `GetDeliveryUseCase` |
-  | UC-10 | `handle-payment-event-use-case.ts` | `HandlePaymentEventUseCase` |
+  | ID | File | Class | Trigger |
+  |---|---|---|---|
+  | UC-01 | `list-products-use-case.ts` | `ListProductsUseCase` | `GET /products` |
+  | UC-02 | `get-product-use-case.ts` | `GetProductUseCase` | `GET /products/:id` |
+  | UC-03 | `quote-purchase-use-case.ts` | `QuotePurchaseUseCase` | `GET /products/:id/quote` |
+  | UC-04 | `get-checkout-config-use-case.ts` | `GetCheckoutConfigUseCase` | `GET /checkout/config` |
+  | UC-05 | `register-customer-use-case.ts` | `RegisterCustomerUseCase` | `POST /customers` |
+  | UC-06 | `get-customer-use-case.ts` | `GetCustomerUseCase` | `GET /customers/:id` |
+  | UC-07 | `create-and-pay-transaction-use-case.ts` | `CreateAndPayTransactionUseCase` | `POST /transactions` |
+  | UC-08 | `get-transaction-use-case.ts` | `GetTransactionUseCase` | `GET /transactions/:id` |
+  | UC-09 | `finalize-transaction-use-case.ts` | `FinalizeTransactionUseCase` | Called by UC-08 and UC-11 |
+  | UC-10 | `get-delivery-use-case.ts` | `GetDeliveryUseCase` | `GET /deliveries/:id`, `GET /transactions/:id/delivery` |
+  | UC-11 | `handle-payment-event-use-case.ts` | `HandlePaymentEventUseCase` | SQS message |
+  | UC-12 | `release-stock-use-case.ts` | `ReleaseStockUseCase` | Scheduler, every `STOCK_RELEASE_INTERVAL_MS` |
 
 - A use case class has one public method, `execute(input)`, returning `Promise<Result<Output, Error>>`.
-- Input and output types are plain objects defined in the same file (`CreateTransactionInput`, `CreateTransactionOutput`). They are not the HTTP DTOs: the controller maps the request DTO to the input and the output to the response DTO.
+- Input and output types are plain objects defined in the same file (`CreateAndPayTransactionInput`, `CreateAndPayTransactionOutput`). They are not the HTTP DTOs: the controller maps the request DTO to the input and the output to the response DTO.
 - The use case's JSDoc starts with its UC-xx ID.
 
 ## Railway Oriented Programming
@@ -166,7 +182,7 @@ Each feature owns its domain, application and infrastructure. A feature may impo
 - Every step that can fail in an expected way returns a `Result`, and the use case chains the steps on the success track. The first failure switches to the failure track and is returned as is:
 
   ```ts
-  async execute(input: CreateTransactionInput): Promise<Result<CreateTransactionOutput, CreateTransactionError>> {
+  async execute(input: CreateAndPayTransactionInput): Promise<Result<CreateAndPayTransactionOutput, CreateAndPayTransactionError>> {
     return andThenAsync(await this.findActiveProduct(input.productId), (product) =>
       andThenAsync(Quantity.create(input.quantity), (quantity) =>
         this.reserveStockAndCreate(product, quantity, input),
@@ -175,10 +191,10 @@ Each feature owns its domain, application and infrastructure. A feature may impo
   }
   ```
 
-- Expected failures are domain errors: a discriminated union with a `code` string (`{ code: 'PRODUCT_NOT_FOUND', productId }`, `{ code: 'INSUFFICIENT_STOCK' }`, `{ code: 'TRANSACTION_ALREADY_PAID' }`). Each use case exports the union of the errors it can return.
+- Expected failures are domain errors: a discriminated union with a `code` string (`{ code: 'PRODUCT_NOT_FOUND', productId }`, `{ code: 'INSUFFICIENT_STOCK', availableStock }`, `{ code: 'TRANSACTION_ALREADY_FINALIZED' }`). Each use case exports the union of the errors it can return. The full list of codes that reach HTTP is in the API contract.
 - Do not throw for expected failures, and do not use `try/catch` for control flow in `domain/` or `application/`. Exceptions are only for bugs and infrastructure failures (database down); a global exception filter turns them into a 500 without leaking details.
 - Ports that talk to an external system over the network (`PaymentGateway`) return a `Result`, because a timeout or a rejection is an expected failure. Repository ports return the value or `null` for "not found", and return a `Result` or a boolean for conditional updates that may affect no row.
-- Controllers turn a failed `Result` into an HTTP response through the single mapper in `shared/infrastructure/http/` (for example `PRODUCT_NOT_FOUND` → 404, `INSUFFICIENT_STOCK` and `TRANSACTION_ALREADY_PAID` → 409, invalid input → 400). Do not map error codes to status codes anywhere else.
+- Controllers turn a failed `Result` into an HTTP response through the single mapper in `shared/infrastructure/http/` (for example `PRODUCT_NOT_FOUND` → 404, `INSUFFICIENT_STOCK` and `IDEMPOTENCY_KEY_REUSED` → 409, invalid input → 400). Do not map error codes to status codes anywhere else.
 
 ## Persistence (Prisma)
 
@@ -187,23 +203,33 @@ Each feature owns its domain, application and infrastructure. A feature may impo
 - Money is `Int` in cents with the unit in the name (`totalInCents`). Never use `Float` or `Decimal` for money. Keys are `String @id @db.Uuid`, dates are `DateTime @db.Timestamptz`.
 - Every schema change goes through a migration made with `prisma migrate dev`. Never edit an applied migration and never use `prisma db push` for changes that are committed.
 - Only `infrastructure/persistence/` and `shared/infrastructure/prisma/` import the generated Prisma client. A mapper converts between Prisma records and domain entities in both directions; repositories return domain entities, never Prisma types.
-- Atomic operations are one repository method whose adapter uses `prisma.$transaction`. Examples: reserve stock and create the transaction; mark a transaction final and return its stock. Use cases never receive a Prisma transaction client.
+- Atomic operations are one repository method whose adapter uses `prisma.$transaction`. Examples:
+  - reserve the stock and create the transaction;
+  - finalize a transaction and create its delivery;
+  - mark a failed transaction's stock as released and return the units.
+
+  Use cases never receive a Prisma transaction client.
+- Never call the payment gateway or any other network service inside a database transaction.
 - Stock and status changes are conditional updates, so concurrent requests are safe and repeated syncs are idempotent:
-  - `updateMany({ where: { id, stock: { gte: quantity } }, data: { stock: { decrement: quantity } } })`, and check `count === 1`.
-  - `updateMany({ where: { id, status: 'PENDING' }, data: { status } })`, and return stock only when `count === 1`.
+  - Reserve: `updateMany({ where: { id, stock: { gte: quantity } }, data: { stock: { decrement: quantity } } })`, and check `count === 1`.
+  - Finalize: `updateMany({ where: { id, status: 'PENDING' }, data: { status } })`, and create the delivery only when `count === 1`.
+  - Release: `updateMany({ where: { id, stockReleasedAt: null }, data: { stockReleasedAt } })`, and increment the stock only when `count === 1`.
+- Only the stock release job (UC-12) returns stock to a product. Finalizing a failed transaction records its status and nothing else.
 - The seed is idempotent (`upsert` by a fixed ID) and creates only dummy products and images. There is no endpoint to create products.
 
 ## API and HTTP
 
 - Controllers only: read the request DTO, call one use case, map the result. No business logic, no Prisma, no gateway calls.
-- Request DTOs use `class-validator`. The global `ValidationPipe` runs with `whitelist: true`, `forbidNonWhitelisted: true` and `transform: true`, so a body that sends an amount field is rejected.
+- Every request body, query string and header the API reads has a DTO class with `class-validator` decorators, in `<feature>/infrastructure/http/dto/`. Nested objects use `@ValidateNested()` with `@Type()`.
+- The global `ValidationPipe` runs with `whitelist: true`, `forbidNonWhitelisted: true` and `transform: true`, so a body that sends an amount field is rejected.
 - Validate path IDs with `ParseUUIDPipe`.
-- Responses use camelCase and amounts in cents. Never return Prisma records or domain entities directly: map them to a response DTO.
-- Payments are idempotent: a second `POST /transactions/:id/payments` for a transaction that already has an `externalPaymentId` returns 409 and does not call the gateway.
+- Responses use camelCase and amounts in cents. Never return Prisma records or domain entities directly: map them to a response DTO, annotated for Swagger.
+- DTOs never enter `application/` or `domain/`: the controller maps the request DTO to the use case input.
+- Payments are idempotent: `POST /transactions` requires an `Idempotency-Key` header. A repeated key with the same body returns the stored transaction with 200 and does not call the gateway; with a different body it returns 409.
 
 ## Payment gateway and secrets
 
-- The `PaymentGateway` port is defined in `transactions/domain/ports/` with the operations the use cases need (get acceptance tokens, create payment, get payment status). `PaymentGatewayAdapter` implements it with HTTP calls to the sandbox.
+- The `PaymentGateway` port is defined in `checkout/domain/ports/` with the operations the use cases need (get acceptance tokens, create payment, get payment status). The transactions feature imports it from there. `PaymentGatewayAdapter` implements it with HTTP calls to the sandbox.
 - The gateway's request and response shapes stay in the adapter; it maps them to domain types and maps HTTP and network errors to domain errors.
 - The integrity signature (SHA-256 of reference, amount in cents, currency and integrity secret) is computed in the adapter or in a domain service behind a port, never in a controller.
 - Keys, secrets, the gateway base URL and the fees come from env vars read by the config module in `shared/infrastructure/config/`, validated at startup. Domain and application code receive values through constructor parameters, never through `process.env`.
@@ -236,11 +262,13 @@ Each feature owns its domain, application and infrastructure. A feature may impo
   - E2E: Supertest against the app with a test database. Never call the real gateway: replace the `PaymentGateway` provider with a fake.
 - Risks that need a test, with the expected behavior:
   - Two purchases of the last unit at the same time: stock never goes below zero and only one succeeds.
-  - Double click on pay: the second request returns 409 and the gateway is called once.
-  - A transaction synced twice as `APPROVED` (polling and webhook): stock is discounted once and one delivery is created.
-  - A failed or expired payment returns the reserved stock exactly once.
+  - Double click on pay (the same `Idempotency-Key` twice, also in parallel): one transaction, and the gateway is called once.
+  - A transaction synced twice as `APPROVED` (polling and an SQS event): the status changes once and one delivery is created.
+  - A failed or expired payment returns the reserved stock exactly once, even with several instances running the stock release job.
   - The client sends an amount in the body: the request is rejected, and the total is always computed from the product price and the fees.
-  - Non-existent IDs return 404 and finalized transactions cannot be paid again.
+  - Not enough stock: no transaction is created and the gateway is not called.
+  - Non-existent IDs return 404, and a final transaction is never changed or sent to the gateway again.
+  - A forged payment event (bad checksum) changes nothing.
 
 ## Git workflow
 
