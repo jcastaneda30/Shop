@@ -1,6 +1,6 @@
 # Frontend 02 — FE-01 Product list
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** The home page lists the products in pages of 15, with search by name. Each card shows the main image, name, price and stock, and links to the product page.
 
@@ -27,17 +27,17 @@
 
 ## Steps
 
-- [ ] **Step 1: Money formatting**
+- [x] **Step 1: Money formatting**
 
   `formatMoney(25000000)` → `$ 250.000`, using `Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })` on cents / 100. Test it against the exact output string of the runtime.
 
-- [ ] **Step 2: Slice and thunk**
+- [x] **Step 2: Slice and thunk**
 
   `fetchProducts({ page, search })` with the `idle | loading | succeeded | failed` status. The error is stored as `{ code, message }`.
 
   Tests: loading → succeeded with the page data; loading → failed. A newer request cancels the use of an older response: use `createAsyncThunk` with `signal`, or check the request ID.
 
-- [ ] **Step 3: Page, search and pagination**
+- [x] **Step 3: Page, search and pagination**
 
   - The page and search live in the URL query (`?page=2&search=head`), so a refresh keeps them.
   - The search input is debounced at 300 ms and resets to page 1.
@@ -47,7 +47,7 @@
     - empty: "No products found";
     - error: a message with a retry button.
 
-- [ ] **Step 4: Product card**
+- [x] **Step 4: Product card**
 
   - The image has `width`, `height`, `alt`, `loading="lazy"` and `decoding="async"`, inside an `aspect-square` box with `object-cover`.
   - The name is clamped to 2 lines.
@@ -55,11 +55,11 @@
   - Stock as "12 in stock", or an "Out of stock" badge.
   - The whole card is a link to `/products/:id`, with an accessible name.
 
-- [ ] **Step 5: Layout**
+- [x] **Step 5: Layout**
 
   A grid with 2 columns at 375 px, 3 from `md` and 4 from `lg`, and no horizontal scroll. Check it in the browser at 375 × 667 and at 1280 px.
 
-- [ ] **Step 6: Tests**
+- [x] **Step 6: Tests**
 
   Testing Library, with the API mocked through the store's `extraArgument`:
   - renders the cards from the fixture;
@@ -68,7 +68,7 @@
   - the empty and error states;
   - clicking a card navigates to the product page.
 
-- [ ] **Step 7: Verify and commit**
+- [x] **Step 7: Verify and commit**
 
   Run: `npm run lint && npm run typecheck && npm run build && npm run test:cov`.
 
@@ -83,6 +83,6 @@
 
 ## Done when
 
-- [ ] Checked at 375 × 667 and 1280 px: no horizontal scroll, nothing cut off.
-- [ ] `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:cov` pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] Checked at 375 × 667 and 1280 px: no horizontal scroll, nothing cut off.
+- [x] `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:cov` pass.
+- [x] The gateway's name does not appear in the repo.

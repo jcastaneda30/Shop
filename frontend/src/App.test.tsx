@@ -1,25 +1,21 @@
 import { render, screen } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import App from './App';
-import { routes } from './app/router';
-import { createAppStore } from './app/store';
 import { useAppSelector } from './app/hooks';
-import type { ApiClient } from './services/apiClient';
+import { routes } from './app/router';
+import { createTestStore } from './test/fakeApi';
 
-function createTestStore() {
-  return createAppStore({
-    extra: {
-      api: {} as ApiClient,
-      cardTokenVault: { get: () => null, set: () => undefined, clear: () => undefined },
-    },
-  });
+function createStoreWithPendingList() {
+  const { store, api } = createTestStore();
+  api.listProducts.mockReturnValue(new Promise(() => undefined));
+  return store;
 }
 
 describe('App', () => {
   it('renders the router inside the store provider', async () => {
     const router = createMemoryRouter(routes, { initialEntries: ['/'] });
 
-    render(<App store={createTestStore()} router={router} />);
+    render(<App store={createStoreWithPendingList()} router={router} />);
 
     expect(await screen.findByRole('heading', { name: 'Products' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Shop' })).toBeInTheDocument();
@@ -31,7 +27,7 @@ describe('App', () => {
     }
     const router = createMemoryRouter([{ path: '/', element: <CheckoutStep /> }]);
 
-    render(<App store={createTestStore()} router={router} />);
+    render(<App store={createStoreWithPendingList()} router={router} />);
 
     expect(await screen.findByText('Step: idle')).toBeInTheDocument();
   });

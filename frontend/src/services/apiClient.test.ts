@@ -1,7 +1,3 @@
-/**
- * @jest-environment node
- */
-// Runs in node, which has the fetch Response class that jsdom does not provide.
 import { createApiClient, type FetchImpl } from './apiClient';
 import {
   checkoutConfigFixture,
