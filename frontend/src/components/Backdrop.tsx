@@ -35,7 +35,7 @@ export function Backdrop({ open, onClose, title, backLayer, children, footer }: 
           event.preventDefault();
           openerRef.current?.focus();
         }}
-        className="top-auto bottom-0 left-0 flex max-h-[85dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-t-2xl rounded-b-none p-0 data-open:slide-in-from-bottom md:top-1/2 md:bottom-auto md:left-1/2 md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl"
+        className="top-auto bottom-0 left-0 flex max-h-[85dvh] w-full overflow-hidden max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-t-2xl rounded-b-none p-0 data-open:slide-in-from-bottom md:top-1/2 md:bottom-auto md:left-1/2 md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl"
       >
         <DialogTitle className="border-b p-4 pr-12 text-lg font-semibold">{title}</DialogTitle>
         <DialogDescription className="sr-only">Review the order before paying.</DialogDescription>
