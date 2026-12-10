@@ -213,7 +213,8 @@ describe('CheckoutModal', () => {
       expect(gateway.tokenizeCard).toHaveBeenCalledWith(
         { number: '4242 4242 4242 4242', expiry: '12/29', cvc: '123', holder: 'Jane Doe' },
         checkoutConfigFixture.publicKey,
-      );
+        checkoutConfigFixture.publicKey,
+        checkoutConfigFixture.tokenizationKey,
       expect(vault.get()).toBe('tok_secret_1');
       expect(screen.queryByRole('dialog', { name: 'Checkout' })).not.toBeInTheDocument();
       expect(JSON.stringify(store.getState())).not.toContain('tok_secret_1');

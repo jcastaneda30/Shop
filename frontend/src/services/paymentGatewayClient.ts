@@ -7,7 +7,7 @@ import type { ApiResult } from './apiTypes';
 export type CardToken = { token: string; brand: string; lastFour: string };
 
 export type PaymentGatewayClient = {
-  tokenizeCard(card: CardFields, publicKey: string): Promise<ApiResult<CardToken>>;
+  tokenizeCard(card: CardFields, publicKey: string, tokenizationKey: string): Promise<ApiResult<CardToken>>;
 };
 
 // Encrypts the plaintext as a JWE for the given PEM (SPKI) public key. Injected so tests need no crypto.
@@ -18,10 +18,6 @@ function failure<T>(code: 'TOKENIZATION_FAILED' | 'INVALID_RESPONSE', status: nu
   const message =
     code === 'TOKENIZATION_FAILED' ? 'The payment gateway could not tokenize the card.' : 'The payment gateway answered an unexpected response.';
   return { ok: false, error: { code, message, status } };
-}
-
-function isKeyResponse(value: unknown): value is { data: { publicKey: string } } {
-  return isRecord(value) && isRecord(value.data) && isString(value.data.publicKey);
 }
 
 function isTokenResponse(value: unknown): value is { data: { id: string; brand: string; last_four: string } } {
@@ -41,16 +37,16 @@ export function createPaymentGatewayClient(
 ): PaymentGatewayClient {
   const root = baseUrl.replace(/\/+$/, '');
 
-  async function request(path: string, publicKey: string, body?: unknown): Promise<Response | null> {
+  async function request(path: string, publicKey: string, body: unknown): Promise<Response | null> {
     try {
       return await fetchImpl(`${root}${path}`, {
-        method: body === undefined ? 'GET' : 'POST',
+        method: 'POST',
         headers: {
           Accept: 'application/json',
           Authorization: `Bearer ${publicKey}`,
-          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+          'Content-Type': 'application/json',
         },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        body: JSON.stringify(body),
       });
     } catch {
       return null;
@@ -66,12 +62,8 @@ export function createPaymentGatewayClient(
   }
 
   return {
-    async tokenizeCard(card, publicKey) {
-      const keyResponse = await request('/tokens/keys/tokenization', publicKey);
-      if (!keyResponse?.ok) return failure('TOKENIZATION_FAILED', keyResponse?.status ?? 0);
-      const keyBody = await readJson(keyResponse);
-      if (!isKeyResponse(keyBody)) return failure('INVALID_RESPONSE', keyResponse.status);
-
+    // The RSA key comes from our backend (GET /checkout/config): the browser cannot read it from the gateway.
+    async tokenizeCard(card, publicKey, tokenizationKey) {
       const [expMonth = '', expYear = ''] = card.expiry.split('/');
       const plaintext = JSON.stringify({
         number: onlyDigits(card.number),
@@ -82,7 +74,7 @@ export function createPaymentGatewayClient(
       });
       let payload: string;
       try {
-        payload = await encrypt(plaintext, keyBody.data.publicKey);
+        payload = await encrypt(plaintext, tokenizationKey);
       } catch {
         return failure('TOKENIZATION_FAILED', 0);
       }

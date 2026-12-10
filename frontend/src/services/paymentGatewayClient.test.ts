@@ -19,31 +19,29 @@ function setup(responses: Array<Response | Error>) {
   return { fetchImpl, encrypt, client: createPaymentGatewayClient(baseUrl, fetchImpl, encrypt) };
 }
 
-const keyResponse = () => jsonResponse({ data: { publicKey: '-----BEGIN PUBLIC KEY-----x' } });
+const tokenizationKey = '-----BEGIN PUBLIC KEY-----x';
 const tokenResponse = () => jsonResponse({ data: { id: 'tok_1', brand: 'VISA', last_four: '4242' } }, 201);
 
 describe('paymentGatewayClient', () => {
-  it('asks for the tokenization key with the public key', async () => {
-    const { client, fetchImpl } = setup([keyResponse(), tokenResponse()]);
+  it('never asks the gateway for the tokenization key', async () => {
+    const { client, fetchImpl } = setup([tokenResponse()]);
 
-    await client.tokenizeCard(card, 'pub_test_1');
+    await client.tokenizeCard(card, 'pub_test_1', tokenizationKey);
 
-    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('https://sandbox.payment-gateway.example/v1/tokens/keys/tokenization');
-    expect(init.method ?? 'GET').toBe('GET');
-    expect(init.headers).toMatchObject({ Authorization: 'Bearer pub_test_1' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect((fetchImpl.mock.calls[0] as unknown as [string])[0]).toBe('https://sandbox.payment-gateway.example/v1/tokens/cards');
   });
 
   it('encrypts the card fields with the returned key and sends only the payload', async () => {
-    const { client, fetchImpl, encrypt } = setup([keyResponse(), tokenResponse()]);
+    const { client, fetchImpl, encrypt } = setup([tokenResponse()]);
 
-    const result = await client.tokenizeCard(card, 'pub_test_1');
+    const result = await client.tokenizeCard(card, 'pub_test_1', tokenizationKey);
 
     expect(encrypt).toHaveBeenCalledWith(
       JSON.stringify({ number: '4242424242424242', cvc: '123', exp_month: '12', exp_year: '29', card_holder: 'Jane Doe' }),
-      '-----BEGIN PUBLIC KEY-----x',
+      tokenizationKey,
     );
-    const [url, init] = fetchImpl.mock.calls[1] as unknown as [string, RequestInit];
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://sandbox.payment-gateway.example/v1/tokens/cards');
     expect(init.method).toBe('POST');
     expect(init.headers).toMatchObject({ Authorization: 'Bearer pub_test_1' });
@@ -53,37 +51,34 @@ describe('paymentGatewayClient', () => {
   });
 
   it.each([
-    ['the key request answers an error', [jsonResponse({ error: {} }, 401)]],
-    ['the card request answers an error', [keyResponse(), jsonResponse({ error: { type: 'INPUT_VALIDATION_ERROR' } }, 422)]],
+    ['the card request answers an error', [jsonResponse({ error: { type: 'INPUT_VALIDATION_ERROR' } }, 422)]],
     ['the network fails', [new TypeError('offline')]],
-    ['the card request has a network failure', [keyResponse(), new TypeError('offline')]],
   ])('returns TOKENIZATION_FAILED when %s', async (_name, responses) => {
     const { client } = setup(responses);
 
-    const result = await client.tokenizeCard(card, 'pub_test_1');
+    const result = await client.tokenizeCard(card, 'pub_test_1', tokenizationKey);
 
     expect(result).toMatchObject({ ok: false, error: { code: 'TOKENIZATION_FAILED' } });
     expect(JSON.stringify(result)).not.toMatch(/4242|123|Jane/);
   });
 
   it('returns TOKENIZATION_FAILED when encryption fails', async () => {
-    const { client, encrypt } = setup([keyResponse()]);
+    const { client, encrypt } = setup([]);
     encrypt.mockRejectedValue(new Error('bad key 4242424242424242'));
 
-    const result = await client.tokenizeCard(card, 'pub_test_1');
+    const result = await client.tokenizeCard(card, 'pub_test_1', tokenizationKey);
 
     expect(result).toMatchObject({ ok: false, error: { code: 'TOKENIZATION_FAILED' } });
     expect(JSON.stringify(result)).not.toContain('4242');
   });
 
   it.each([
-    ['the key response', [jsonResponse({ data: {} })]],
-    ['the token response', [keyResponse(), jsonResponse({ data: { id: 'tok_1' } })]],
-    ['a non-JSON key response', [new Response('nope', { status: 200 })]],
+    ['the token response', [jsonResponse({ data: { id: 'tok_1' } })]],
+    ['a non-JSON token response', [new Response('nope', { status: 200 })]],
   ])('returns INVALID_RESPONSE for %s', async (_name, responses) => {
     const { client } = setup(responses);
 
-    const result = await client.tokenizeCard(card, 'pub_test_1');
+    const result = await client.tokenizeCard(card, 'pub_test_1', tokenizationKey);
 
     expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_RESPONSE' } });
   });
