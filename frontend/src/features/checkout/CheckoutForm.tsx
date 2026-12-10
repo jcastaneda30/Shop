@@ -28,6 +28,11 @@ export function CheckoutForm() {
         <CardFields values={form.card} errors={form.cardErrors} onChange={form.changeCard} onBlur={form.blurCard} />
       </div>
       <div className="flex flex-col gap-2 border-t bg-popover p-4">
+        {form.cardReentryRequired && (
+          <p role="status" className="text-sm text-muted-foreground">
+            For your security, please enter your card again.
+          </p>
+        )}
         {form.submitError && (
           <p role="alert" className="text-sm text-destructive">
             {form.submitError}

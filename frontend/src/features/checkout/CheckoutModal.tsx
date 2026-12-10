@@ -1,14 +1,21 @@
+import { useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { selectSelectedProduct } from '@/features/products/productsSelectors';
 import { CheckoutForm } from './CheckoutForm';
 import { goToStep } from './checkoutSlice';
+import { fetchCheckoutConfig } from './checkoutThunks';
 
 export function CheckoutModal() {
   const dispatch = useAppDispatch();
   const isOpen = useAppSelector((state) => state.checkout.step === 'form');
   const quantity = useAppSelector((state) => state.checkout.quantity);
   const product = useAppSelector(selectSelectedProduct).product;
+
+  // The public key and the fees come from our backend each time the modal opens (once per page load).
+  useEffect(() => {
+    if (isOpen) void dispatch(fetchCheckoutConfig());
+  }, [isOpen, dispatch]);
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && dispatch(goToStep('idle'))}>

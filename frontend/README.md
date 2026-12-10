@@ -20,6 +20,7 @@ npm run dev
 | Variable | Description |
 |---|---|
 | `VITE_API_URL` | Base URL of the backend API (default `http://localhost:3000`) |
+| `VITE_PAYMENT_GATEWAY_URL` | Base URL of the payment gateway sandbox used to tokenize the card (placeholder in `.env.example`) |
 
 Only variables prefixed with `VITE_` reach the browser bundle, so they must never hold secrets.
 
@@ -89,7 +90,7 @@ test/                  Jest stubs (static files)
 
 ## State management
 
-Redux Toolkit, following Flux: components dispatch actions, side effects live in thunks, reducers are pure. Thunks receive their dependencies through the thunk extra argument (`{ api, cardTokenVault }`), so tests inject fakes.
+Redux Toolkit, following Flux: components dispatch actions, side effects live in thunks, reducers are pure. Thunks receive their dependencies through the thunk extra argument (`{ api, cardTokenVault, paymentGateway }`), so tests inject fakes.
 
 ### Store tree
 
@@ -105,11 +106,15 @@ checkout
   transaction      { id, status } of the current payment
   idempotencyKey   Idempotency-Key of the current payment
   registration     { status, error } of POST /customers (not persisted)
+  registeredCustomer  the customer data the backend already has, to skip a second POST (not persisted)
+  config           { status, data, error } of GET /checkout/config (not persisted)
+  tokenization     { status, error, card: { brand, lastFour } } (not persisted; never the card or the token)
+  cardReentryRequired  true after a refresh dropped the in-memory token (not persisted)
 ```
 
 ### What is persisted
 
-The `checkout` slice shown above, except `registration`, is written to `localStorage['shop:v1']` as `{ version: 1, checkout }`, at most every 500 ms. Fields are copied one by one from a whitelist, so a field added later is not persisted unless it is added to the whitelist on purpose.
+The `checkout` slice shown above, except `registration`, `registeredCustomer`, `config`, `tokenization` and `cardReentryRequired`, is written to `localStorage['shop:v1']` as `{ version: 1, checkout }`, at most every 500 ms. Fields are copied one by one from a whitelist, so a field added later is not persisted unless it is added to the whitelist on purpose.
 
 | Data | Persisted | Why |
 |---|---|---|

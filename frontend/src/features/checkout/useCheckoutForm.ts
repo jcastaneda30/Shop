@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { validateCard, type CardErrors, type CardFields } from '@/lib/cardValidation';
 import {
@@ -15,9 +15,8 @@ import {
   saveCustomer,
   saveShippingAddress,
 } from './checkoutSlice';
-import { registerCustomer } from './checkoutThunks';
+import { registerCustomer, tokenizeCard } from './checkoutThunks';
 import { CARD_FIELD_IDS, CUSTOMER_FIELD_IDS, SHIPPING_FIELD_IDS } from './fieldIds';
-import { tokenizeCard } from './tokenizeCard';
 
 type ShippingField = Exclude<keyof ShippingAddressDraft, 'country'>;
 
@@ -29,11 +28,6 @@ export const SUBMIT_ERROR_MESSAGE = 'We could not save your details. Please try 
 function without<Fields>(errors: FieldErrors<Fields>, field: keyof Fields): FieldErrors<Fields> {
   const { [field]: _removed, ...rest } = errors;
   return rest as FieldErrors<Fields>;
-}
-
-function focusFirstInvalid(ids: string[]) {
-  const firstId = ids.find((id) => document.getElementById(id)?.getAttribute('aria-invalid') === 'true');
-  document.getElementById(firstId ?? '')?.focus();
 }
 
 // Field ids are declared in form order, so the first one is the first invalid field.
@@ -52,7 +46,12 @@ export function useCheckoutForm() {
   const dispatch = useAppDispatch();
   const customer = useAppSelector((state) => state.checkout.customer) ?? emptyCustomer;
   const shipping = useAppSelector((state) => state.checkout.shippingAddress) ?? emptyShippingAddress;
-  const isSubmitting = useAppSelector((state) => state.checkout.registration.status === 'loading');
+  const isSubmitting = useAppSelector(
+    (state) => state.checkout.registration.status === 'loading' || state.checkout.tokenization.status === 'loading',
+  );
+  const cardReentryRequired = useAppSelector((state) => state.checkout.cardReentryRequired);
+  // Covers the gap between registration and tokenization, where no slice status is "loading" yet.
+  const inFlight = useRef(false);
   // Card values stay in local state: never in Redux, storage or a request to our API.
   const [card, setCard] = useState<CardFields>(emptyCard);
   const [customerErrors, setCustomerErrors] = useState<FieldErrors<CustomerDraft>>({});
@@ -109,13 +108,24 @@ export function useCheckoutForm() {
       return;
     }
 
+    if (inFlight.current) return;
+    inFlight.current = true;
+    try {
+      await registerAndTokenize();
+    } finally {
+      inFlight.current = false;
+    }
+  };
+
+  const registerAndTokenize = async () => {
     const result = await dispatch(registerCustomer());
     if (registerCustomer.fulfilled.match(result)) {
       try {
-        await tokenizeCard(card);
-      } catch {
-        // Never log the error: it could echo the request. The user gets a generic message.
-        setSubmitError(TOKENIZATION_ERROR_MESSAGE);
+        const tokenization = await dispatch(tokenizeCard(card));
+        // A skipped duplicate has no payload to report: the first call is still running.
+        if (tokenizeCard.rejected.match(tokenization) && !tokenization.meta.condition) {
+          setSubmitError(TOKENIZATION_ERROR_MESSAGE);
+        }
       } finally {
         // Card fields are cleared as soon as tokenization ends, whether it succeeded or failed.
         setCard(emptyCard);
@@ -127,8 +137,11 @@ export function useCheckoutForm() {
     const { code, details } = result.payload ?? { code: 'UNKNOWN_ERROR', details: undefined };
     const rejected = serverFieldNames(details).filter((field): field is keyof CustomerDraft => field in CUSTOMER_FIELD_IDS);
     if (code === 'VALIDATION_ERROR' && rejected.length > 0) {
-      setCustomerErrors(Object.fromEntries(rejected.map((field) => [field, INVALID_VALUE_MESSAGE])));
-      focusFirstInvalid(rejected.map((field) => CUSTOMER_FIELD_IDS[field]));
+      const rejectedErrors = Object.fromEntries(rejected.map((field) => [field, INVALID_VALUE_MESSAGE]));
+      setCustomerErrors(rejectedErrors);
+      // The inputs are not yet marked invalid (React has not re-rendered), so focus by id directly.
+      const [firstId] = idsWithErrors(CUSTOMER_FIELD_IDS, rejectedErrors);
+      document.getElementById(firstId)?.focus();
       return;
     }
     setSubmitError(SUBMIT_ERROR_MESSAGE);
@@ -137,7 +150,7 @@ export function useCheckoutForm() {
   const close = () => dispatch(goToStep('idle'));
 
   return {
-    customer, shipping, card, customerErrors, shippingErrors, cardErrors, submitError, isSubmitting,
+    customer, shipping, card, customerErrors, shippingErrors, cardErrors, submitError, isSubmitting, cardReentryRequired,
     changeCustomer, changeShipping, changeCard, blurCustomer, blurShipping, blurCard,
     copyFromCustomer, submit, close,
   };
