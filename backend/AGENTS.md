@@ -33,7 +33,7 @@ These come from the requirements. Breaking any of them fails the evaluation.
 ## Stack
 
 - NestJS 12, TypeScript (strict), Node 26.
-- PostgreSQL, run locally with `docker-compose.yml`.
+- PostgreSQL, run locally with `docker-compose.yml` on host port 5433.
 - Prisma ORM: schema, migrations, seed and client.
 - `class-validator` and `class-transformer` for request DTOs, with Nest's `ValidationPipe`.
 - `helmet` and CORS configured in `main.ts`; `@nestjs/throttler` for rate limiting.
