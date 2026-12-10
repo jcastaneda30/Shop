@@ -221,3 +221,17 @@ export function stopPolling(): void {
   activePoll?.abort();
   activePoll = null;
 }
+
+// After a refresh only the transaction ID and status survive, so a final transaction is loaded
+// once to show its result. It never sends a payment.
+export const fetchTransactionResult = createAppAsyncThunk<Transaction, string>(
+  'checkout/fetchTransactionResult',
+  async (transactionId, { extra, rejectWithValue }) => {
+    const result = await extra.api.getTransaction(transactionId);
+    if (!result.ok) {
+      const { code, message } = result.error;
+      return rejectWithValue({ code, message });
+    }
+    return result.data;
+  },
+);

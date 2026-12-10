@@ -1,6 +1,8 @@
 import { Link, Outlet } from 'react-router';
+import { useCheckoutRecovery } from '@/features/checkout/useCheckoutRecovery';
 
 export function AppLayout() {
+  useCheckoutRecovery();
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b">

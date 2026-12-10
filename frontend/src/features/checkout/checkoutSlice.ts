@@ -4,7 +4,7 @@ import type { CustomerDraft, ShippingAddressDraft } from '@/lib/formValidation';
 import { classifyPaymentError } from '@/lib/paymentErrors';
 import { isFinalStatus } from '@/lib/transactionStatus';
 import type { CheckoutConfig, CustomerInput, Quote, Transaction, TransactionStatus } from '@/services/apiTypes';
-import { fetchCheckoutConfig, fetchQuote, payTransaction, pollTransaction, registerCustomer, tokenizeCard } from './checkoutThunks';
+import { fetchCheckoutConfig, fetchQuote, fetchTransactionResult, payTransaction, pollTransaction, registerCustomer, tokenizeCard } from './checkoutThunks';
 import { pollAttempted } from './pollActions';
 
 
@@ -258,6 +258,14 @@ const checkoutSlice = createSlice({
       })
       .addCase(pollTransaction.rejected, (state, action) => {
         if (state.polling.requestId === action.meta.requestId) state.polling.requestId = null;
+      })
+      .addCase(fetchTransactionResult.fulfilled, (state, action) => {
+        if (state.transaction?.id !== action.payload.id) return;
+        state.transaction = { id: action.payload.id, status: action.payload.status };
+        state.result = action.payload;
+        // The backend is the source of truth: a transaction that is not final yet is polled again.
+        state.step = isFinalStatus(action.payload.status) ? 'result' : 'paying';
+        if (isFinalStatus(action.payload.status)) state.idempotencyKey = null;
       })
       .addCase(tokenizeCard.pending, (state) => {
         state.tokenization = { status: 'loading', error: null, card: null };
