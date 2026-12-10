@@ -34,6 +34,14 @@ npm run dev:fixtures
 VITE_API_URL=http://localhost:3001 VITE_PAYMENT_GATEWAY_URL=http://localhost:3001/gateway npm run dev
 ```
 
+To check the card tokenization against the payment gateway's real sandbox, start the fixtures server with the sandbox public key and point the app at the sandbox URL. Both values come from the test instructions, never from the repo:
+
+```bash
+FIXTURES_GATEWAY_PUBLIC_KEY=<sandbox public key> npm run dev:fixtures
+# in another terminal
+VITE_API_URL=http://localhost:3001 VITE_PAYMENT_GATEWAY_URL=<sandbox API URL> npm run dev
+```
+
 Scripted behavior:
 
 | Case | Behavior |
