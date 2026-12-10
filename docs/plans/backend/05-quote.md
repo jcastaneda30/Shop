@@ -31,11 +31,11 @@
 
 ## Steps
 
-- [ ] **Step 1: Money and Quantity**
+- [x] **Step 1: Money and Quantity**
 
   Tests first, covering every invariant. `Quantity.create(0)`, `Quantity.create(1.5)` and `Quantity.create(11)` each return `err`.
 
-- [ ] **Step 2: Pricing service**
+- [x] **Step 2: Pricing service**
 
   `calculatePurchase(unitPrice: Money, quantity: Quantity, fees: FeePolicy): PurchaseAmounts`, where `PurchaseAmounts` is `{ unitPriceInCents, productAmountInCents, baseFeeInCents, deliveryFeeInCents, totalInCents }`.
   - `productAmount = unitPrice × quantity`.
@@ -43,7 +43,7 @@
 
   The base fee is always added. The delivery fee is a flat fee per purchase. Test with the contract example: 25 000 000 × 2 + 300 000 + 1 000 000 = 51 300 000.
 
-- [ ] **Step 3: Failing use case test**
+- [x] **Step 3: Failing use case test**
 
   - Success returns the amounts and `availableStock`.
   - An unknown or inactive product returns `PRODUCT_NOT_FOUND`.
@@ -52,17 +52,17 @@
 
   The use case chains on the success track: `Quantity.create` → find product → check stock → `calculatePurchase`.
 
-- [ ] **Step 4: Implement, adapter, controller**
+- [x] **Step 4: Implement, adapter, controller**
 
   Wire `FEE_POLICY` with `ConfigFeePolicy`. Add `@Get(':id/quote')` with `QuoteQueryDto` (`quantity` required, 1–10). The controller spec covers 200, 400, 404 and 409.
 
-- [ ] **Step 5: E2E**
+- [x] **Step 5: E2E**
 
   - The quote of a seeded product matches the formula with the fees from the test env.
   - The zero-stock product returns 409 with `details.availableStock: 0`.
   - A missing quantity, `quantity=0` and `quantity=11` return 400.
 
-- [ ] **Step 6: Verify and commit**
+- [x] **Step 6: Verify and commit**
 
   Run: `npm run lint && npm run build && npm run test:cov && npm run test:e2e`.
 
@@ -77,6 +77,6 @@
 
 ## Done when
 
-- [ ] `calculatePurchase` is the only place where amounts are calculated, and it is exported for [08](08-create-and-pay-transaction.md).
-- [ ] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] `calculatePurchase` is the only place where amounts are calculated, and it is exported for [08](08-create-and-pay-transaction.md).
+- [x] `npm run lint`, `npm run build`, `npm run test:cov` and `npm run test:e2e` pass.
+- [x] The gateway's name does not appear in the repo.

@@ -106,4 +106,60 @@ describe('Products (e2e)', () => {
       expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
     });
   });
+
+  describe('GET /products/:id/quote', () => {
+    const headphonesId = '6f1c1f9e-6f5e-4a51-9a59-000000000001';
+    const webcamWithoutStockId = '6f1c1f9e-6f5e-4a51-9a59-000000000007';
+    const quote = (id: string, query: string) =>
+      request(app.getHttpServer()).get(`/products/${id}/quote${query}`);
+
+    it('calculates the total from the stored price and the configured fees, without touching the stock', async () => {
+      const stockBefore = await request(app.getHttpServer()).get(
+        `/products/${headphonesId}`,
+      );
+
+      const response = await quote(headphonesId, '?quantity=2').expect(200);
+
+      const unitPrice = 25000000;
+      const baseFee = Number(process.env.BASE_FEE_IN_CENTS);
+      const deliveryFee = Number(process.env.DELIVERY_FEE_IN_CENTS);
+      expect(response.body).toEqual({
+        productId: headphonesId,
+        quantity: 2,
+        availableStock: 12,
+        unitPriceInCents: unitPrice,
+        productAmountInCents: unitPrice * 2,
+        baseFeeInCents: baseFee,
+        deliveryFeeInCents: deliveryFee,
+        totalInCents: unitPrice * 2 + baseFee + deliveryFee,
+        currency: 'COP',
+      });
+      const stockAfter = await request(app.getHttpServer()).get(
+        `/products/${headphonesId}`,
+      );
+      expect((stockAfter.body as { stock: number }).stock).toBe(
+        (stockBefore.body as { stock: number }).stock,
+      );
+    });
+
+    it('returns 409 INSUFFICIENT_STOCK for a product without stock', async () => {
+      const response = await quote(webcamWithoutStockId, '?quantity=1').expect(
+        409,
+      );
+
+      expect(response.body).toMatchObject({
+        code: 'INSUFFICIENT_STOCK',
+        details: { availableStock: 0 },
+      });
+    });
+
+    it.each(['', '?quantity=0', '?quantity=11', '?quantity=1&totalInCents=1'])(
+      'returns 400 VALIDATION_ERROR for %p',
+      async (query) => {
+        const response = await quote(headphonesId, query).expect(400);
+
+        expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
+      },
+    );
+  });
 });
