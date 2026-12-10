@@ -5,6 +5,7 @@ import { HealthController } from './health/health.controller';
 import { ProductsModule } from './products/infrastructure/products.module';
 import { ConfigModule } from './shared/infrastructure/config/config.module';
 import { PrismaModule } from './shared/infrastructure/prisma/prisma.module';
+import { TransactionsModule } from './transactions/infrastructure/transactions.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { PrismaModule } from './shared/infrastructure/prisma/prisma.module';
     ProductsModule,
     CheckoutModule,
     CustomersModule,
+    TransactionsModule,
   ],
   controllers: [HealthController],
 })
