@@ -14,7 +14,7 @@
 - "Do NOT use the payment gateway company name anywhere in the repository."
 - "Show continuous progress: commits, feature branches and pull requests."
 
-**Branch:** `docs/final-delivery` · **Depends on:** [backend 14](backend/14-deploy-ecs.md) and [frontend 10](frontend/10-deploy-s3-cloudfront.md).
+**Branch:** `docs/final-delivery` · **Depends on:** [backend 14b](backend/14b-deploy-ecs.md) and [frontend 10](frontend/10-deploy-s3-cloudfront.md).
 
 ## Steps
 
@@ -41,7 +41,7 @@
   Sections:
   - Overview.
   - **Live links:** app, API, Swagger.
-  - **Architecture:** the monorepo layout and the AWS diagram from backend 14.
+  - **Architecture:** the monorepo layout and the AWS diagram from backend 14b.
   - **Checkout flow:** the diagram from [README.md](README.md).
   - **Backend:** link to `backend/README.md`.
   - **Frontend:** link to `frontend/README.md`.

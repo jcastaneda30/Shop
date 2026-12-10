@@ -18,7 +18,7 @@
 - "Correct use of HTTP methods and status codes."
 - Bonus: "OWASP alignment, HTTPS and security headers."
 
-**Branch:** `feat/be-shared-kernel` · **Depends on:** [01](01-foundation.md).
+**Branch:** `feat/be-shared-kernel` · **Depends on:** [01b](01b-database-prisma.md).
 
 ## Contract
 

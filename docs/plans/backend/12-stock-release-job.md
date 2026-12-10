@@ -26,7 +26,7 @@
      - wait one more TTL;
      - if the gateway can be searched by reference (check this in the sandbox), ask it first and finalize with its answer;
      - otherwise finalize as `ERROR` with `statusMessage: 'EXPIRED_UNCONFIRMED'`, and log a warning naming the transaction.
-2. **Release.** Find transactions with `status IN ('DECLINED','VOIDED','ERROR')` and `stock_released_at IS NULL`, at most 100 per run, using the partial index from [01](01-foundation.md). For each one, in one database transaction:
+2. **Release.** Find transactions with `status IN ('DECLINED','VOIDED','ERROR')` and `stock_released_at IS NULL`, at most 100 per run, using the partial index from [01b](01b-database-prisma.md). For each one, in one database transaction:
    - `updateMany({ where: { id, stockReleasedAt: null }, data: { stockReleasedAt: now } })`;
    - only if `count === 1`, `product.update({ where: { id: productId }, data: { stock: { increment: quantity } } })`.
 

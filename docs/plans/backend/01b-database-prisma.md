@@ -1,8 +1,8 @@
-# Backend 01 — Foundation: database, Prisma, config, seed
+# Backend 01b — Database with Prisma: schema, migrations, config, seed
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Have a local PostgreSQL and LocalStack running with Docker Compose, the Prisma schema of the updated data model with its first migration, an idempotent seed of dummy products, and a typed config module that refuses to start with missing env vars.
+**Goal:** Have the Prisma schema of the updated data model with its first migration, an idempotent seed of dummy products, and a typed config module that refuses to start with missing env vars.
 
 **Use cases:** none (infrastructure).
 
@@ -13,7 +13,7 @@
 - "Keys and secrets in environment variables (`.env`), never in the repository."
 - "Use the UAT sandbox API URL and sandbox keys provided for the test, loaded from environment variables."
 
-**Branch:** `chore/be-foundation` · **Depends on:** nothing.
+**Branch:** `feat/be-prisma-database` · **Depends on:** [01a](01a-docker-compose.md) (the database it migrates).
 
 ## Contract
 
@@ -37,7 +37,7 @@ These change [../../../backend/docs/database/](../../../backend/docs/database/RE
 
 ## Files
 
-- Create: `backend/docker-compose.yml`, `backend/prisma/schema.prisma`, `backend/prisma/migrations/*`, `backend/prisma/seed.ts`, `backend/prisma/seed-data.ts`
+- Create: `backend/prisma.config.ts`, `backend/prisma/schema.prisma`, `backend/prisma/migrations/*`, `backend/prisma/seed.ts`, `backend/prisma/seed-data.ts`
 - Create: `backend/src/shared/infrastructure/prisma/prisma.service.ts`, `prisma.module.ts` and their specs
 - Create: `backend/src/shared/infrastructure/config/app-config.ts`, `config.module.ts`, `app-config.spec.ts`
 - Modify: `backend/package.json` (Prisma scripts and the `prisma.seed` entry), `backend/.env.example`, `backend/src/app.module.ts`
@@ -45,23 +45,13 @@ These change [../../../backend/docs/database/](../../../backend/docs/database/RE
 
 ## Steps
 
-- [ ] **Step 1: Docker Compose**
-
-  `docker-compose.yml` with two services:
-  - `postgres` (`postgres:17`, port 5432, a named volume, a healthcheck).
-  - `localstack` (SQS and S3, port 4566), with an init script in `backend/localstack/init.sh` that creates:
-    - the queue `payment-events` and its DLQ `payment-events-dlq` (`maxReceiveCount` 5),
-    - the bucket `product-images`.
-
-  Run: `docker compose up -d && docker compose ps`. Expected: both services healthy.
-
-- [ ] **Step 2: Install Prisma**
+- [ ] **Step 1: Install Prisma**
 
   Run: `npm i -D prisma && npm i @prisma/client`. Follow the current Prisma guide for NestJS on a CommonJS project. If the installed major needs a driver adapter, also install `@prisma/adapter-pg` and `pg`.
 
   Add `DATABASE_URL` to `.env.example`.
 
-- [ ] **Step 3: Write the schema**
+- [ ] **Step 2: Write the schema**
 
   `prisma/schema.prisma` with:
   - Models `Customer`, `Product`, `ProductImage`, `Transaction` and `Delivery`.
@@ -71,12 +61,12 @@ These change [../../../backend/docs/database/](../../../backend/docs/database/RE
 
   Every column, unique constraint and index listed in [Data model changes](#data-model-changes) and in the current `schema.dbml`. Prisma cannot declare the partial index, so it is added by hand to the generated migration SQL.
 
-- [ ] **Step 4: Create the first migration**
+- [ ] **Step 3: Create the first migration**
 
-  Run: `npx prisma migrate dev --name init`. Add the partial index to the generated `migration.sql`, then run `npx prisma migrate reset --force`.
-  Expected: the migration applies cleanly, and `\d transaction` in `psql` shows the indexes.
+  Run: `npx prisma migrate dev --name init`. Then add the partial index in a second migration made with `npx prisma migrate dev --create-only --name add_stock_release_index`, writing its SQL by hand, and apply it with `npx prisma migrate dev`. Never edit a migration that was already applied.
+  Expected: both migrations apply cleanly, and `\d transaction` in `psql` shows the indexes.
 
-- [ ] **Step 5: Failing test for the config**
+- [ ] **Step 4: Failing test for the config**
 
   `app-config.spec.ts`:
   - `loadAppConfig(env)` returns a typed object when every variable is present.
@@ -94,17 +84,17 @@ These change [../../../backend/docs/database/](../../../backend/docs/database/RE
 
   Run: `npm test -- app-config`. Expected: FAIL, module not found.
 
-- [ ] **Step 6: Implement the config module**
+- [ ] **Step 5: Implement the config module**
 
   A pure `loadAppConfig(env: Record<string, string | undefined>)` function, plus a global `ConfigModule` that provides it under the `APP_CONFIG` token. Domain and application code never read `process.env`.
 
   Run the test again. Expected: PASS. Fill `.env.example` with placeholders for every variable (sandbox URL, `pub_test_...`, `prv_test_...`).
 
-- [ ] **Step 7: PrismaService**
+- [ ] **Step 6: PrismaService**
 
   `PrismaService` extends the generated client and implements `OnModuleInit` (`$connect`) and `OnModuleDestroy` (`$disconnect`). `PrismaModule` is global. The spec checks that connect and disconnect are called.
 
-- [ ] **Step 8: Seed**
+- [ ] **Step 7: Seed**
 
   `prisma/seed-data.ts` defines 20 dummy products with fixed UUIDs, so the pagination of 15 has two pages. Each product has:
   - a name, a description, a price in cents (COP) and a stock between 0 and 25 (at least one product with 0 stock and one with 1),
@@ -114,18 +104,17 @@ These change [../../../backend/docs/database/](../../../backend/docs/database/RE
 
   Run: `npx prisma db seed` twice. Expected: 20 products both times.
 
-  The image files are added to the repo in `backend/prisma/seed-images/`: WebP, about 800 × 800, under 100 KB, free to use. They are uploaded to the bucket by `npm run seed:images`, a small script using `@aws-sdk/client-s3` that works against LocalStack locally and against the real bucket in [14](14-deploy-ecs.md).
+  The image files are added to the repo in `backend/prisma/seed-images/`: WebP, about 800 × 800, under 100 KB, free to use. They are uploaded to the bucket by `npm run seed:images`, a small script using `@aws-sdk/client-s3` that works against LocalStack locally and against the real bucket in [14](14b-deploy-ecs.md).
 
-- [ ] **Step 9: Update the data model docs**
+- [ ] **Step 8: Update the data model docs**
 
-  Update `schema.dbml`, the Mermaid diagram, the tables and the business rules in `backend/docs/database/README.md` with every change in [Data model changes](#data-model-changes). Update `backend/README.md` (getting started: `docker compose up -d`, `cp .env.example .env`, `npx prisma migrate dev`, `npx prisma db seed`, `npm run seed:images`).
+  Update `schema.dbml`, the Mermaid diagram, the tables and the business rules in `backend/docs/database/README.md` with every change in [Data model changes](#data-model-changes). Update `backend/README.md` (getting started, after the services from [01a](01a-docker-compose.md): `cp .env.example .env`, `npx prisma migrate dev`, `npx prisma db seed`, `npm run seed:images`).
 
-- [ ] **Step 10: Verify and commit**
+- [ ] **Step 9: Verify and commit**
 
   Run: `npm run lint && npm run build && npm run test:cov`. Expected: all PASS, coverage ≥ 80 %.
 
   Commits (one per logical step):
-  - `chore(backend): add docker compose with postgres and localstack`
   - `feat(backend): add prisma schema, first migration and seed`
   - `feat(backend): add typed config module with env validation`
   - `docs(backend): update data model with shipping snapshot and stock release`
@@ -138,7 +127,7 @@ These change [../../../backend/docs/database/](../../../backend/docs/database/RE
 
 ## Done when
 
-- [ ] `docker compose up -d`, `npx prisma migrate reset --force` and `npx prisma db seed` work from a clean clone.
+- [ ] With the services from [01a](01a-docker-compose.md) running, `npx prisma migrate dev` and `npx prisma db seed` work from a clean clone.
 - [ ] The schema matches `schema.dbml` and the README of the data model.
 - [ ] `.env.example` lists every variable with placeholders; `.env` is not committed.
 - [ ] `npm run lint`, `npm run build` and `npm run test:cov` pass.

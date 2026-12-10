@@ -76,7 +76,7 @@ Every endpoint. Swagger must show the same shapes as [../api-contract.md](../api
     - how ROP is used, with one short example.
   - **Checkout flow:** the order of operations from [08](08-create-and-pay-transaction.md), the stock release job, events.
   - **Data model:** link to `docs/database/README.md`.
-  - **API:** endpoint table, link to Swagger (local URL now, the public URL in [14](14-deploy-ecs.md)).
+  - **API:** endpoint table, link to Swagger (local URL now, the public URL in [14b](14b-deploy-ecs.md)).
   - **Validation and error handling:** the requirements table from the contract.
   - **Test coverage:** the summary table from `npm run test:cov` and the date it was run.
 
