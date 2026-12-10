@@ -19,6 +19,7 @@ module.exports = {
     '!src/main.tsx',
     '!src/**/*.d.ts',
     '!src/setupTests.ts',
+    '!src/test/**',
   ],
   coverageReporters: ['text', 'text-summary', 'lcov'],
   coverageThreshold: {

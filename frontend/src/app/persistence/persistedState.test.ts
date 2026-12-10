@@ -1,4 +1,5 @@
 import { goToStep, initialCheckoutState, startCheckout, type CheckoutState } from '@/features/checkout/checkoutSlice';
+import { initialProductsState } from '@/features/products/productsSlice';
 import type { ApiClient } from '@/services/apiClient';
 import { createAppStore, type RootState } from '../store';
 import {
@@ -30,7 +31,7 @@ const fullCheckout: CheckoutState = {
 };
 
 function rootStateWith(checkout: CheckoutState): RootState {
-  return { checkout };
+  return { checkout, products: initialProductsState };
 }
 
 function memoryStorage(initial: Record<string, string> = {}) {
