@@ -38,6 +38,8 @@ const {
   registeredCustomer: _registeredCustomer,
   config: _config,
   tokenization: _tokenization,
+  quote: _quote,
+  acceptedTerms: _acceptedTerms,
   cardReentryRequired: _cardReentryRequired,
   ...persistedCheckout
 } = fullCheckout;

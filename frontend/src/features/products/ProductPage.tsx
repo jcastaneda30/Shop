@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CheckoutModal } from '@/features/checkout/CheckoutModal';
+import { SummaryBackdrop } from '@/features/checkout/SummaryBackdrop';
 import { startCheckout } from '@/features/checkout/checkoutSlice';
 import { formatMoney } from '@/lib/formatMoney';
 import { ProductGallery } from './ProductGallery';
@@ -83,6 +84,7 @@ export function ProductPage() {
         />
       </div>
       <CheckoutModal />
+      <SummaryBackdrop />
     </article>
   );
 }
