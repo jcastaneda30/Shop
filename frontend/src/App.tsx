@@ -1,15 +1,17 @@
-import { CreditCard } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { RouterProvider, type createBrowserRouter } from 'react-router';
+import { AppProviders } from '@/app/AppProviders';
+import type { AppStore } from '@/app/store';
 
-function App() {
+type AppProps = {
+  store: AppStore;
+  router: ReturnType<typeof createBrowserRouter>;
+};
+
+function App({ store, router }: AppProps) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 p-4">
-      <h1 className="font-heading text-2xl font-semibold">Shop</h1>
-      <Button size="lg" className="w-full">
-        <CreditCard data-icon="inline-start" aria-hidden="true" />
-        Pay with credit card
-      </Button>
-    </main>
+    <AppProviders store={store}>
+      <RouterProvider router={router} />
+    </AppProviders>
   );
 }
 
