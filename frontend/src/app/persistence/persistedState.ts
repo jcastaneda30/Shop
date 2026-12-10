@@ -135,6 +135,19 @@ export function loadPersistedState(storage: ReadableStorage): Pick<RootState, 'c
   };
 }
 
+// The card token lives in memory only, so right after a page load the vault is always empty.
+// A step that needs the token goes back to the form, keeping the customer and delivery data.
+export function recoverFromRefresh(
+  persisted: Pick<RootState, 'checkout'> | undefined,
+): Pick<RootState, 'checkout'> | undefined {
+  if (!persisted) {
+    return undefined;
+  }
+  const { checkout } = persisted;
+  const needsToken = checkout.step === 'summary' || (checkout.step === 'paying' && checkout.transaction === null);
+  return needsToken ? { checkout: { ...checkout, step: 'form', cardReentryRequired: true } } : persisted;
+}
+
 export function savePersistedState(storage: WritableStorage, state: RootState): void {
   try {
     storage.setItem(PERSISTED_STATE_KEY, JSON.stringify(selectPersistedState(state)));

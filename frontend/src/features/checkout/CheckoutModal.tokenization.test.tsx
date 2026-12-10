@@ -1,14 +1,9 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ProductPage } from '@/features/products/ProductPage';
-import { customerFixture, productFixture } from '@/services/fixtures';
-import { createTestStore, ok } from '@/test/fakeApi';
+import { checkoutConfigFixture, customerFixture, productFixture } from '@/services/fixtures';
+import { createTestStore, fail, ok } from '@/test/fakeApi';
 import { renderRoutes } from '@/test/render';
-import { tokenizeCard } from './tokenizeCard';
-
-jest.mock('./tokenizeCard');
-
-const tokenizeCardMock = jest.mocked(tokenizeCard);
 
 async function type(name: string, value: string) {
   await userEvent.type(screen.getByRole('textbox', { name }), value);
@@ -16,12 +11,11 @@ async function type(name: string, value: string) {
 
 describe('CheckoutModal when tokenization fails', () => {
   it('clears the card, shows an alert and stays on the form', async () => {
-    tokenizeCardMock.mockRejectedValue(new Error('gateway down'));
-    const unhandled = jest.fn();
-    process.on('unhandledRejection', unhandled);
-    const { store, api } = createTestStore();
+    const { store, api, gateway, vault } = createTestStore();
     api.getProduct.mockResolvedValue(ok(productFixture));
     api.registerCustomer.mockResolvedValue(ok(customerFixture, 201));
+    api.getCheckoutConfig.mockResolvedValue(ok(checkoutConfigFixture));
+    gateway.tokenizeCard.mockResolvedValue(fail({ code: 'TOKENIZATION_FAILED', status: 422 }));
     renderRoutes([{ path: '/products/:productId', element: <ProductPage /> }], {
       path: `/products/${productFixture.id}`,
       store,
@@ -48,9 +42,8 @@ describe('CheckoutModal when tokenization fails', () => {
     expect(screen.getByRole('textbox', { name: 'Expiration (MM/YY)' })).toHaveValue('');
     expect(screen.getByRole('textbox', { name: 'CVC' })).toHaveValue('');
     expect(screen.getByRole('textbox', { name: 'Name on the card' })).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
     expect(store.getState().checkout.step).toBe('form');
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(unhandled).not.toHaveBeenCalled();
-    process.off('unhandledRejection', unhandled);
+    expect(vault.get()).toBeNull();
   });
 });

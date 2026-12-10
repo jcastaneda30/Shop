@@ -1,5 +1,6 @@
 // Test helper: an ApiClient whose methods are jest mocks. Tests set the answers they need.
 import type { ApiClient } from '@/services/apiClient';
+import type { PaymentGatewayClient } from '@/services/paymentGatewayClient';
 import type { ApiError, ApiResult } from '@/services/apiTypes';
 import type { CardTokenVault } from '@/features/checkout/cardTokenVault';
 import { createAppStore } from '@/app/store';
@@ -28,6 +29,16 @@ export function createFakeApi(): FakeApi {
   };
 }
 
+export type FakePaymentGateway = { tokenizeCard: jest.MockedFunction<PaymentGatewayClient['tokenizeCard']> };
+
+export function createFakePaymentGateway(): FakePaymentGateway {
+  return {
+    tokenizeCard: jest.fn(() =>
+      Promise.reject(new Error('fakePaymentGateway.tokenizeCard was called without an answer')),
+    ) as unknown as FakePaymentGateway['tokenizeCard'],
+  };
+}
+
 export function ok<T>(data: T, status = 200): ApiResult<T> {
   return { ok: true, data, status };
 }
@@ -51,13 +62,19 @@ export function createMemoryVault(): CardTokenVault & { token: string | null } {
 }
 
 export function createTestStore(
-  options: { api?: FakeApi; vault?: CardTokenVault; preloadedState?: Partial<RootState> } = {},
+  options: {
+    api?: FakeApi;
+    vault?: CardTokenVault;
+    gateway?: FakePaymentGateway;
+    preloadedState?: Partial<RootState>;
+  } = {},
 ) {
   const api = options.api ?? createFakeApi();
   const vault = options.vault ?? createMemoryVault();
+  const gateway = options.gateway ?? createFakePaymentGateway();
   const store = createAppStore({
-    extra: { api, cardTokenVault: vault },
+    extra: { api, cardTokenVault: vault, paymentGateway: gateway },
     preloadedState: options.preloadedState,
   });
-  return { store, api, vault };
+  return { store, api, vault, gateway };
 }

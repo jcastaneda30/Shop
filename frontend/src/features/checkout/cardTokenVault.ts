@@ -4,3 +4,17 @@ export type CardTokenVault = {
   set(token: string): void;
   clear(): void;
 };
+
+// The token sits in a closure: not in Redux, storage or React state, so a refresh empties it.
+export function createCardTokenVault(): CardTokenVault {
+  let token: string | null = null;
+  return {
+    get: () => token,
+    set: (value) => {
+      token = value;
+    },
+    clear: () => {
+      token = null;
+    },
+  };
+}

@@ -7,8 +7,8 @@ module.exports = {
     '^.+\\.([tj]sx?|mjs)$': 'babel-jest',
   },
   // Some dependencies ship as ES modules only: shadcn's cn, lucide, and react-router
-  // with its @remix-run and cookie-es dependencies.
-  transformIgnorePatterns: ['/node_modules/(?!(cn|lucide-react|react-router|@remix-run|cookie-es)/)'],
+  // with its @remix-run and cookie-es dependencies, and jose.
+  transformIgnorePatterns: ['/node_modules/(?!(cn|lucide-react|react-router|@remix-run|cookie-es|jose)/)'],
   moduleNameMapper: {
     '\\.(css|less|scss)$': 'identity-obj-proxy',
     '\\.(png|jpe?g|gif|webp|avif|svg)$': '<rootDir>/test/file-stub.cjs',

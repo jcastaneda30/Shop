@@ -6,6 +6,7 @@ import {
   loadPersistedState,
   PERSISTED_STATE_KEY,
   persistStore,
+  recoverFromRefresh,
   savePersistedState,
   selectPersistedState,
 } from './persistedState';
@@ -31,8 +32,15 @@ const fullCheckout: CheckoutState = {
   idempotencyKey: '3b241101-e2bb-4255-8caf-4136c566a962',
 };
 
-// Everything in the checkout slice except the request state, which is never persisted.
-const { registration: _registration, ...persistedCheckout } = fullCheckout;
+// Everything in the checkout slice except the request, config and tokenization state, which is never persisted.
+const {
+  registration: _registration,
+  registeredCustomer: _registeredCustomer,
+  config: _config,
+  tokenization: _tokenization,
+  cardReentryRequired: _cardReentryRequired,
+  ...persistedCheckout
+} = fullCheckout;
 
 function rootStateWith(checkout: CheckoutState): RootState {
   return { checkout, products: initialProductsState };
@@ -62,6 +70,7 @@ function allKeys(value: unknown): string[] {
 const fakeExtra = {
   api: {} as ApiClient,
   cardTokenVault: { get: () => null, set: () => undefined, clear: () => undefined },
+  paymentGateway: { tokenizeCard: jest.fn() },
 };
 
 describe('selectPersistedState', () => {
@@ -198,5 +207,35 @@ describe('persistStore', () => {
     const refreshed = createAppStore({ extra: fakeExtra, preloadedState: loadPersistedState(storage) });
 
     expect(refreshed.getState().checkout).toMatchObject({ step: 'form', quantity: 3 });
+  });
+});
+
+describe('recoverFromRefresh', () => {
+  const loaded = (step: CheckoutState['step'], transaction: CheckoutState['transaction'] = null) => ({
+    checkout: { ...fullCheckout, step, transaction },
+  });
+
+  it.each(['summary', 'paying'] as const)('sends %s without a transaction back to the form', (step) => {
+    const recovered = recoverFromRefresh(loaded(step));
+
+    expect(recovered?.checkout).toMatchObject({
+      step: 'form',
+      cardReentryRequired: true,
+      customerId: fullCheckout.customerId,
+      customer: fullCheckout.customer,
+    });
+  });
+
+  it('keeps a paying step that already has a transaction', () => {
+    const state = loaded('paying', fullCheckout.transaction);
+
+    expect(recoverFromRefresh(state)).toBe(state);
+  });
+
+  it('keeps steps that need no token and handles an empty storage', () => {
+    const state = loaded('form');
+
+    expect(recoverFromRefresh(state)).toBe(state);
+    expect(recoverFromRefresh(undefined)).toBeUndefined();
   });
 });

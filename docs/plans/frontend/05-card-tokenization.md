@@ -44,7 +44,7 @@ If the sandbox does not accept the encrypted payload, the docs allow plain field
 
 ## Steps
 
-- [ ] **Step 1: Token vault**
+- [x] **Step 1: Token vault**
 
   A module-scope holder with `set(token, last4, brand)`, `get()` and `clear()`. It is not Redux, not storage and not React state.
 
@@ -53,7 +53,7 @@ If the sandbox does not accept the encrypted payload, the docs allow plain field
   - after `clear` it returns null;
   - a new module instance (refresh) starts empty.
 
-- [ ] **Step 2: Gateway client**
+- [x] **Step 2: Gateway client**
 
   `createPaymentGatewayClient(baseUrl, fetchImpl, encrypt)` has one method:
 
@@ -72,11 +72,11 @@ If the sandbox does not accept the encrypted payload, the docs allow plain field
   - errors become `{ code: 'TOKENIZATION_FAILED' }`;
   - an invalid response becomes `INVALID_RESPONSE`.
 
-- [ ] **Step 3: Checkout config thunk**
+- [x] **Step 3: Checkout config thunk**
 
   `fetchCheckoutConfig` runs when the modal opens. It stores `publicKey`, the fees and the acceptance tokens in `checkout.config`, which is not persisted. Tests: success, and `PAYMENT_GATEWAY_UNAVAILABLE`.
 
-- [ ] **Step 4: Tokenize thunk**
+- [x] **Step 4: Tokenize thunk**
 
   `tokenizeCard(cardFields)`:
   - calls the gateway client with `config.publicKey`;
@@ -85,7 +85,7 @@ If the sandbox does not accept the encrypted payload, the docs allow plain field
 
   The card fields go in as the thunk argument and are not kept anywhere. Make sure RTK's `meta.arg` of this thunk is not persisted, and redact it if any logger is ever added.
 
-- [ ] **Step 5: Wire the modal**
+- [x] **Step 5: Wire the modal**
 
   On submit: `registerCustomer` → `tokenizeCard`. The card fields are cleared in a `finally`, whatever the result.
 
@@ -96,11 +96,11 @@ If the sandbox does not accept the encrypted payload, the docs allow plain field
   - On failure the inputs are cleared and an error is shown.
   - The request sent to **our** API (`POST /customers`) contains no card field.
 
-- [ ] **Step 6: Refresh rule**
+- [x] **Step 6: Refresh rule**
 
   If the app loads with a persisted `step: 'summary'` (or `paying` without a transaction) and the vault is empty, set `step: 'form'` with the customer and shipping data kept, and show "For your security, please enter your card again." Test it.
 
-- [ ] **Step 7: Security doc**
+- [x] **Step 7: Security doc**
 
   Update `frontend/docs/card-data-security.md` with this exact flow and checklist:
   - encryption;
@@ -131,6 +131,6 @@ If the sandbox does not accept the encrypted payload, the docs allow plain field
 
 ## Done when
 
-- [ ] `frontend/docs/card-data-security.md` matches the implementation.
+- [x] `frontend/docs/card-data-security.md` matches the implementation.
 - [ ] `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:cov` pass.
 - [ ] The gateway's name does not appear in the repo.
