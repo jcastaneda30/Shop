@@ -1,12 +1,17 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { sendResult } from '../../../shared/infrastructure/http/send-result';
+import { GetProductUseCase } from '../../application/use-cases/get-product-use-case';
 import { ListProductsUseCase } from '../../application/use-cases/list-products-use-case';
 import { ListProductsQueryDto } from './dto/list-products-query.dto';
 import { ProductListResponseDto } from './dto/product-list-response.dto';
+import { ProductResponseDto } from './dto/product-response.dto';
 
 @Controller('products')
 export class ProductsController {
-  constructor(private readonly listProducts: ListProductsUseCase) {}
+  constructor(
+    private readonly listProducts: ListProductsUseCase,
+    private readonly getProduct: GetProductUseCase,
+  ) {}
 
   @Get()
   async list(
@@ -17,5 +22,13 @@ export class ProductsController {
       search: query.search,
     });
     return sendResult(result, (output) => ProductListResponseDto.from(output));
+  }
+
+  @Get(':id')
+  async get(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+  ): Promise<ProductResponseDto> {
+    const result = await this.getProduct.execute({ productId: id });
+    return sendResult(result, (output) => ProductResponseDto.from(output));
   }
 }

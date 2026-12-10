@@ -40,4 +40,12 @@ export class PrismaProductRepository implements ProductRepository {
       totalItems,
     };
   }
+
+  async findById(id: string): Promise<Product | null> {
+    const record = await this.prisma.product.findFirst({
+      where: { id, isActive: true },
+      include: { images: { orderBy: { position: 'asc' } } },
+    });
+    return record && ProductMapper.toDomain(record);
+  }
 }

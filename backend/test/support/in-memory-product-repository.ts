@@ -26,4 +26,9 @@ export class InMemoryProductRepository implements ProductRepository {
       totalItems: matching.length,
     });
   }
+
+  findById(id: string) {
+    const product = this.products.get(id);
+    return Promise.resolve(product?.isActive ? product : null);
+  }
 }

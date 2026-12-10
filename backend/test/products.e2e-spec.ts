@@ -71,4 +71,39 @@ describe('Products (e2e)', () => {
       expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
     },
   );
+
+  describe('GET /products/:id', () => {
+    const headphonesId = '6f1c1f9e-6f5e-4a51-9a59-000000000001';
+
+    it('returns the product with its images in order', async () => {
+      const response = await request(app.getHttpServer())
+        .get(`/products/${headphonesId}`)
+        .expect(200);
+
+      expect(response.body).toMatchObject({
+        id: headphonesId,
+        name: 'Wireless Headphones',
+        currency: 'COP',
+      });
+      const images = (response.body as { images: { position: number }[] })
+        .images;
+      expect(images.map((image) => image.position)).toEqual([0, 1, 2]);
+    });
+
+    it('returns 404 PRODUCT_NOT_FOUND for an unknown id', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/products/0b8e7d0c-1b0e-4a8e-9a43-55f8c3f7a001')
+        .expect(404);
+
+      expect(response.body).toMatchObject({ code: 'PRODUCT_NOT_FOUND' });
+    });
+
+    it('returns 400 VALIDATION_ERROR for a malformed id', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/products/not-a-uuid')
+        .expect(400);
+
+      expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
+    });
+  });
 });
