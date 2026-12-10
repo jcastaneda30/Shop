@@ -22,7 +22,7 @@ None. The API domain and the images domain are stack parameters, used in the CSP
 
 ## Steps
 
-- [ ] **Step 1: Stack**
+- [x] **Step 1: Stack**
 
   - A private S3 bucket (block all public access, encryption on).
   - A CloudFront distribution:
@@ -47,11 +47,11 @@ None. The API domain and the images domain are stack parameters, used in the CSP
     - hashed assets in `/assets/*`: one year, immutable.
   - Outputs: the app URL, the bucket name and the distribution ID.
 
-- [ ] **Step 2: Snapshot test**
+- [x] **Step 2: Snapshot test**
 
   Assert that the bucket is private, the distribution redirects to HTTPS, the 403 and 404 responses serve `index.html`, and the headers policy has the CSP and HSTS.
 
-- [ ] **Step 3: Verify and commit**
+- [x] **Step 3: Verify and commit**
 
   Run `cdk synth` and the stack test.
 
@@ -64,5 +64,5 @@ None. The API domain and the images domain are stack parameters, used in the CSP
 
 ## Done when
 
-- [ ] `cdk synth` and the stack test pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] `cdk synth` and the stack test pass.
+- [x] The gateway's name does not appear in the repo.
