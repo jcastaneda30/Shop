@@ -80,7 +80,7 @@ Read from the gateway's docs. Check them in the sandbox before relying on them.
 
   Specs mock `fetch` (`jest.spyOn(global, 'fetch')`) for: 200, 500, timeout and an invalid body.
 
-  The adapter keeps the acceptance tokens in memory for 5 minutes, so every page view does not call the gateway. Spec the cache with a fake `Clock`.
+  The adapter asks the gateway for new acceptance tokens on every call and never caches them: the gateway accepts each acceptance token for one payment only and rejects a reused one with `422 INPUT_VALIDATION_ERROR`. Only the tokenization key is cached (5 minutes, specced with a fake `Clock`).
 
 - [x] **Step 5: Controller and module**
 
