@@ -24,7 +24,7 @@
 
 ## Steps
 
-- [ ] **Step 1: Poll thunk**
+- [x] **Step 1: Poll thunk**
 
   `pollTransaction(transactionId)` calls `GET /transactions/:id` every `POLL_INTERVAL_MS`:
   - It stops on a final status (sets `step: 'result'`) or after `POLL_MAX_ATTEMPTS`.
@@ -40,23 +40,23 @@
   - a network error in between;
   - cancel.
 
-- [ ] **Step 2: Exhausted UI**
+- [x] **Step 2: Exhausted UI**
 
   When exhausted, the progress shows "Your payment is still being processed" and a "Check again" button that restarts the polling with a fresh attempt count.
 
-- [ ] **Step 3: Tests**
+- [x] **Step 3: Tests**
 
   - Exhausted polling shows "Check again" and the transaction stays `PENDING` in the state.
   - "Check again" polls again from attempt 1.
   - A successful payment starts polling.
 
-- [ ] **Step 4: Manual check**
+- [x] **Step 4: Manual check**
 
   Against the fixtures server, which approves after 3 polls, and if possible against a local backend with the sandbox:
   - `4242 4242 4242 4242` ends in `APPROVED`;
   - `4111 1111 1111 1111` ends in `DECLINED`.
 
-- [ ] **Step 5: Verify and commit**
+- [x] **Step 5: Verify and commit**
 
   Run: `npm run lint && npm run typecheck && npm run build && npm run test:cov`.
 
@@ -68,5 +68,5 @@
 
 ## Done when
 
-- [ ] `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:cov` pass.
-- [ ] The gateway's name does not appear in the repo.
+- [x] `npm run lint`, `npm run typecheck`, `npm run build` and `npm run test:cov` pass.
+- [x] The gateway's name does not appear in the repo.

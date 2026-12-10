@@ -110,12 +110,13 @@ checkout
   config           { status, data, error } of GET /checkout/config (not persisted)
   tokenization     { status, error, card: { brand, lastFour } } (not persisted; never the card or the token)
   payment          { status, error } of POST /transactions (not persisted)
+  polling          { attempts, exhausted, requestId } of GET /transactions/:id (not persisted)
   cardReentryRequired  true after a refresh dropped the in-memory token (not persisted)
 ```
 
 ### What is persisted
 
-The `checkout` slice shown above, except `registration`, `registeredCustomer`, `config`, `tokenization` and `cardReentryRequired`, is written to `localStorage['shop:v1']` as `{ version: 1, checkout }`, at most every 500 ms. Fields are copied one by one from a whitelist, so a field added later is not persisted unless it is added to the whitelist on purpose.
+The `checkout` slice shown above, except `registration`, `registeredCustomer`, `config`, `tokenization`, `payment`, `polling` and `cardReentryRequired`, is written to `localStorage['shop:v1']` as `{ version: 1, checkout }`, at most every 500 ms. Fields are copied one by one from a whitelist, so a field added later is not persisted unless it is added to the whitelist on purpose.
 
 | Data | Persisted | Why |
 |---|---|---|

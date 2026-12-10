@@ -3,7 +3,10 @@ import type { CardFields } from '@/lib/cardValidation';
 import { toShippingAddress, trimCustomer } from '@/lib/formValidation';
 import { classifyPaymentError } from '@/lib/paymentErrors';
 import { isFinalStatus } from '@/lib/transactionStatus';
+import { POLL_INTERVAL_MS, POLL_MAX_ATTEMPTS } from './checkoutConstants';
+import { pollAttempted } from './pollActions';
 import type { TransactionSnapshot } from './checkoutSlice';
+import type { AppThunk } from '@/app/store';
 import type { CheckoutConfig, CustomerInput, Quote } from '@/services/apiTypes';
 
 export type RegisteredCustomer = { id: string; submitted: CustomerInput };
@@ -116,7 +119,7 @@ const PAYMENT_UNAVAILABLE = { code: 'PAYMENT_UNAVAILABLE', message: 'We could no
 
 export const payTransaction = createAppAsyncThunk<TransactionSnapshot, void>(
   'checkout/payTransaction',
-  async (_: void, { getState, extra, rejectWithValue }) => {
+  async (_: void, { dispatch, getState, extra, rejectWithValue }) => {
     const { productId, quantity, customerId, shippingAddress, idempotencyKey, config } = getState().checkout;
     const token = extra.cardTokenVault.get();
     if (!token) {
@@ -144,6 +147,7 @@ export const payTransaction = createAppAsyncThunk<TransactionSnapshot, void>(
     if (result.ok) {
       // The token is single use and has been used.
       extra.cardTokenVault.clear();
+      if (!isFinalStatus(result.data.status)) dispatch(startPolling(result.data.id));
       return { id: result.data.id, status: result.data.status };
     }
     const { code, message, details } = result.error;
@@ -160,3 +164,61 @@ export const payTransaction = createAppAsyncThunk<TransactionSnapshot, void>(
     },
   },
 );
+
+export type PollResult =
+  | { outcome: 'final'; transaction: TransactionSnapshot }
+  | { outcome: 'exhausted' }
+  | { outcome: 'cancelled' };
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(done, ms);
+    function done() {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', done);
+      resolve();
+    }
+    signal.addEventListener('abort', done);
+  });
+}
+
+// Asks GET /transactions/:id every POLL_INTERVAL_MS until the status is final or the limit is
+// reached. Reaching the limit is not a failure: the payment may still be processing.
+export const pollTransaction = createAppAsyncThunk<PollResult, string>(
+  'checkout/pollTransaction',
+  async (transactionId, { dispatch, getState, extra, signal }) => {
+    const stale = () => signal.aborted || getState().checkout.transaction?.id !== transactionId;
+    for (let attempt = 1; attempt <= POLL_MAX_ATTEMPTS; attempt += 1) {
+      await sleep(POLL_INTERVAL_MS, signal);
+      if (stale()) return { outcome: 'cancelled' };
+      const result = await extra.api.getTransaction(transactionId, { signal });
+      if (stale()) return { outcome: 'cancelled' };
+      // A failed request (network error included) still counts as an attempt.
+      dispatch(pollAttempted());
+      if (result.ok && isFinalStatus(result.data.status)) {
+        return { outcome: 'final', transaction: { id: result.data.id, status: result.data.status } };
+      }
+    }
+    return { outcome: 'exhausted' };
+  },
+);
+
+let activePoll: { abort: () => void } | null = null;
+
+// Starts the poll and keeps its handle, so leaving the page can cancel it.
+export const startPolling =
+  (transactionId: string): AppThunk =>
+  (dispatch) => {
+    // One poll at a time.
+    if (activePoll) return;
+    const poll = dispatch(pollTransaction(transactionId));
+    activePoll = poll;
+    void poll.finally(() => {
+      if (activePoll === poll) activePoll = null;
+    });
+  };
+
+export function stopPolling(): void {
+  activePoll?.abort();
+  activePoll = null;
+}

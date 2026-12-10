@@ -42,6 +42,7 @@ const {
   acceptedTerms: _acceptedTerms,
   payment: _payment,
   cardReentryRequired: _cardReentryRequired,
+  polling: _polling,
   ...persistedCheckout
 } = fullCheckout;
 

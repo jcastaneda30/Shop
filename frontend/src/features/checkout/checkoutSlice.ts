@@ -4,7 +4,8 @@ import type { CustomerDraft, ShippingAddressDraft } from '@/lib/formValidation';
 import { classifyPaymentError } from '@/lib/paymentErrors';
 import { isFinalStatus } from '@/lib/transactionStatus';
 import type { CheckoutConfig, CustomerInput, Quote, TransactionStatus } from '@/services/apiTypes';
-import { fetchCheckoutConfig, fetchQuote, payTransaction, registerCustomer, tokenizeCard } from './checkoutThunks';
+import { fetchCheckoutConfig, fetchQuote, payTransaction, pollTransaction, registerCustomer, tokenizeCard } from './checkoutThunks';
+import { pollAttempted } from './pollActions';
 
 
 export type CheckoutStep = 'idle' | 'form' | 'summary' | 'paying' | 'result';
@@ -54,6 +55,9 @@ export type CheckoutState = {
   acceptedTerms: AcceptedTerms;
   // The POST /transactions request. Not persisted.
   payment: { status: AsyncStatus; error: SerializableError | null };
+  // GET /transactions/:id polling. Not persisted: after a refresh it starts again from zero.
+  // `requestId` is the running poll; answers from older ones are ignored.
+  polling: { attempts: number; exhausted: boolean; requestId: string | null };
   // Set when a refresh dropped the in-memory token: the customer types the card again.
   cardReentryRequired: boolean;
 };
@@ -87,6 +91,7 @@ export const initialCheckoutState: CheckoutState = {
   quote: idleQuote,
   acceptedTerms: noTermsAccepted,
   payment: { status: 'idle', error: null },
+  polling: { attempts: 0, exhausted: false, requestId: null },
   cardReentryRequired: false,
 };
 
@@ -211,6 +216,27 @@ const checkoutSlice = createSlice({
         state.payment = { status: 'failed', error };
         // Only an answer that stored nothing ends the attempt; otherwise the retry reuses the key.
         if (classifyPaymentError(error.code) === 'settled') state.idempotencyKey = null;
+      })
+      .addCase(pollTransaction.pending, (state, action) => {
+        state.polling = { attempts: 0, exhausted: false, requestId: action.meta.requestId };
+      })
+      .addCase(pollAttempted, (state) => {
+        state.polling.attempts += 1;
+      })
+      .addCase(pollTransaction.fulfilled, (state, action) => {
+        if (state.polling.requestId !== action.meta.requestId) return;
+        state.polling.requestId = null;
+        if (action.payload.outcome === 'final') {
+          state.transaction = action.payload.transaction;
+          state.step = 'result';
+          state.idempotencyKey = null;
+        } else if (action.payload.outcome === 'exhausted') {
+          // Not a failure: the transaction stays PENDING.
+          state.polling.exhausted = true;
+        }
+      })
+      .addCase(pollTransaction.rejected, (state, action) => {
+        if (state.polling.requestId === action.meta.requestId) state.polling.requestId = null;
       })
       .addCase(tokenizeCard.pending, (state) => {
         state.tokenization = { status: 'loading', error: null, card: null };
