@@ -95,6 +95,7 @@ jobs:
           npx cdk synth
           -c certificateArn=arn:aws:acm:us-east-1:111111111111:certificate/00000000-0000-0000-0000-000000000000
           -c paymentGatewayBaseUrl=https://sandbox.example.test/v1
+          -c apiDomainName=api.example.test
 
   deploy-backend:
     # Only a push to main deploys, and only after the backend and infra tests passed.
@@ -141,6 +142,7 @@ jobs:
           --outputs-file cdk-outputs.json
           -c certificateArn=${{ vars.CERTIFICATE_ARN }}
           -c paymentGatewayBaseUrl=${{ vars.PAYMENT_GATEWAY_BASE_URL }}
+          -c apiDomainName=${{ vars.API_DOMAIN_NAME }}
       - name: Smoke test
         # The default execute-api URL works before the Cloudflare record exists.
         run: |
@@ -186,7 +188,7 @@ jobs:
       - name: Build the frontend
         working-directory: frontend
         env:
-          VITE_API_URL: https://api.shop.jaider.dev
+          VITE_API_URL: https://${{ vars.API_DOMAIN_NAME }}
           VITE_PAYMENT_GATEWAY_URL: ${{ vars.PAYMENT_GATEWAY_BASE_URL }}
         run: npm ci && npm run build
       - uses: aws-actions/configure-aws-credentials@v4
@@ -201,6 +203,7 @@ jobs:
           --outputs-file cdk-outputs.json
           -c certificateArn=${{ vars.CERTIFICATE_ARN }}
           -c paymentGatewayBaseUrl=${{ vars.PAYMENT_GATEWAY_BASE_URL }}
+          -c apiDomainName=${{ vars.API_DOMAIN_NAME }}
           -c frontendDist=../frontend/dist
       - name: Smoke test
         run: |
