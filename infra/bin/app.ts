@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import * as path from 'node:path';
 import * as cdk from 'aws-cdk-lib';
 import { BackendStack } from '../lib/backend-stack';
 import { readDeployConfig } from '../lib/deploy-config';
@@ -22,4 +23,6 @@ new FrontendStack(app, 'ShopFrontendStack', {
   apiDomain: config.apiDomainName,
   imagesDomain: backend.imagesDomainName,
   paymentGatewayApiDomain: config.paymentGatewayApiDomain,
+  customDomain: { domainName: config.appDomainName, certificateArn: config.certificateArn },
+  siteContentPath: config.frontendDist && path.resolve(config.frontendDist),
 });
