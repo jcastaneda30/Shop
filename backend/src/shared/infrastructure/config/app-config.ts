@@ -1,3 +1,5 @@
+import { resolveDatabaseUrl } from './database-url';
+
 export const APP_CONFIG = Symbol('AppConfig');
 
 export type AppConfig = {
@@ -62,7 +64,12 @@ export function loadAppConfig(env: Env): AppConfig {
     return value;
   };
 
-  const databaseUrl = required('DATABASE_URL');
+  const databaseUrl = resolveDatabaseUrl(env, 'node-pg') ?? '';
+  if (!databaseUrl) {
+    problems.push(
+      'DATABASE_URL (or DB_HOST, DB_PORT, DB_USERNAME, DB_PASSWORD, DB_NAME) is required',
+    );
+  }
   const corsOrigin = required('CORS_ORIGIN');
   const baseUrl = required('PAYMENT_GATEWAY_BASE_URL');
   url('PAYMENT_GATEWAY_BASE_URL', baseUrl);
