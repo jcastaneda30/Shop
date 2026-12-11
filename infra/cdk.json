@@ -13,7 +13,6 @@
     ]
   },
   "context": {
-    "apiDomainName": "api.shop.jaider.dev",
     "appDomainName": "shop.jaider.dev",
     "@aws-cdk/core:checkSecretUsage": true,
     "@aws-cdk/aws-iam:minimizePolicies": true,

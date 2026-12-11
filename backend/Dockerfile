@@ -11,7 +11,9 @@ FROM node:26-alpine AS base
 WORKDIR /app
 # CA bundle to verify the RDS server certificate (DB_SSL_ROOT_CERT). ADD from a URL
 # creates the file with mode 600, which the node user could not read.
-ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/certs/rds-global-bundle.pem
+# The us-east-1 bundle, not the global one: prisma migrate deploy trusts only the
+# first certificate of the file, and here it is the CA the database is pinned to.
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/us-east-1/us-east-1-bundle.pem /app/certs/rds-us-east-1-bundle.pem
 
 # Build: install everything, generate the Prisma client (postinstall) and compile.
 # OpenSSL lets the Prisma engines postinstall pick the right schema engine for Alpine.
