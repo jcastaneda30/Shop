@@ -52,10 +52,12 @@ RUN apk add --no-cache openssl
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/src/generated ./src/generated
 COPY package.json prisma.config.ts ./
+COPY tsconfig.json ./
 COPY prisma/schema.prisma prisma/seed.ts prisma/seed-data.ts ./prisma/
 COPY src/shared/infrastructure/config/database-url.ts ./src/shared/infrastructure/config/
 USER node
-ENTRYPOINT ["node_modules/.bin/prisma", "db", "seed"]
+# ts-node directly: `prisma db seed` would look it up on PATH, which has no node_modules/.bin here.
+ENTRYPOINT ["node_modules/.bin/ts-node", "--transpile-only", "prisma/seed.ts"]
 
 # API: only the compiled app and its production dependencies. No Prisma CLI.
 FROM base AS runtime
