@@ -1,4 +1,4 @@
-// Copied from the examples in docs/plans/api-contract.md. Used by tests and by dev/fixtures-server.mjs.
+// Copied from the examples in docs/plans/api-contract.md. Used by tests.
 import type {
   ApiErrorBody,
   CheckoutConfig,
