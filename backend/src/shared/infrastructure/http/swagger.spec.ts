@@ -116,4 +116,94 @@ describe('Swagger', () => {
         .expect(200);
     }
   });
+
+  const operation = (method: 'get' | 'post', path: string) => {
+    const found = document.paths[path]?.[method];
+    if (!found) throw new Error(`${method.toUpperCase()} ${path} is missing`);
+    return found;
+  };
+
+  it.each([
+    ['get', '/health', ['200']],
+    ['get', '/checkout/config', ['200', '502']],
+    ['get', '/products', ['200', '400']],
+    ['get', '/products/{id}', ['200', '400', '404']],
+    ['get', '/products/{id}/quote', ['200', '400', '404', '409']],
+    ['post', '/customers', ['200', '201', '400']],
+    ['get', '/customers/{id}', ['200', '400', '404']],
+    ['post', '/transactions', ['200', '201', '400', '404', '409']],
+    ['get', '/transactions/{id}', ['200', '400', '404']],
+    ['get', '/transactions/{id}/delivery', ['200', '400', '404']],
+    ['get', '/deliveries/{id}', ['200', '400', '404']],
+  ] as const)('%s %s documents the statuses %j', (method, path, statuses) => {
+    const { responses, tags } = operation(method, path);
+    expect(Object.keys(responses).sort()).toEqual([...statuses]);
+    expect(tags?.length).toBe(1);
+    for (const status of statuses.filter((code) => Number(code) >= 400)) {
+      expect(JSON.stringify(responses[status])).toContain(
+        '#/components/schemas/ErrorResponseDto',
+      );
+    }
+  });
+
+  it('names the error codes of each error status', () => {
+    const { responses } = operation('post', '/transactions');
+    const conflict = JSON.stringify(responses['409']);
+    expect(conflict).toContain('INSUFFICIENT_STOCK');
+    expect(conflict).toContain('IDEMPOTENCY_KEY_REUSED');
+    expect(JSON.stringify(responses['400'])).toContain(
+      'IDEMPOTENCY_KEY_REQUIRED',
+    );
+  });
+
+  it('requires the Idempotency-Key header on POST /transactions', () => {
+    expect(operation('post', '/transactions').parameters).toContainEqual(
+      expect.objectContaining({
+        in: 'header',
+        name: 'Idempotency-Key',
+        required: true,
+        schema: expect.objectContaining({ format: 'uuid' }) as unknown,
+      }),
+    );
+  });
+
+  it('documents every field of every schema', () => {
+    const schemas = document.components?.schemas ?? {};
+    expect(Object.keys(schemas).length).toBeGreaterThanOrEqual(16);
+    for (const [name, schema] of Object.entries(schemas)) {
+      const properties = 'properties' in schema ? schema.properties : {};
+      expect([name, Object.keys(properties ?? {}).length > 0]).toEqual([
+        name,
+        true,
+      ]);
+    }
+  });
+
+  it('shows the transaction exactly as the API returns it', () => {
+    const schema = document.components?.schemas?.TransactionResponseDto as {
+      properties: Record<string, { nullable?: boolean }>;
+    };
+    expect(Object.keys(schema.properties).sort()).toEqual(
+      [
+        'id',
+        'reference',
+        'status',
+        'statusMessage',
+        'productId',
+        'customerId',
+        'quantity',
+        'unitPriceInCents',
+        'productAmountInCents',
+        'baseFeeInCents',
+        'deliveryFeeInCents',
+        'totalInCents',
+        'currency',
+        'deliveryId',
+        'createdAt',
+        'finalizedAt',
+      ].sort(),
+    );
+    expect(schema.properties.finalizedAt.nullable).toBe(true);
+    expect(schema.properties.statusMessage.nullable).toBe(true);
+  });
 });
