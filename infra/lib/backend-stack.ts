@@ -34,7 +34,9 @@ const URL_UNSAFE_CHARACTERS = ` %+~\`#$&*()|[]{}:;<>?!'/@"\\=,^`;
 
 const BACKEND_DIR = path.join(__dirname, '../../backend');
 const API_PORT = 3000;
-const RDS_CA_PATH = '/app/certs/rds-global-bundle.pem';
+// Region bundle baked into the images. prisma migrate deploy trusts only its first
+// certificate, so the database is pinned to that CA (RDS_CA_RSA2048_G1).
+const RDS_CA_PATH = '/app/certs/rds-us-east-1-bundle.pem';
 const PAYMENT_GATEWAY_SECRET_KEYS = [
   'PAYMENT_GATEWAY_PUBLIC_KEY',
   'PAYMENT_GATEWAY_PRIVATE_KEY',
@@ -71,6 +73,7 @@ export class BackendStack extends cdk.Stack {
       vpc: this.vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
       databaseName: 'shop',
+      caCertificate: rds.CaCertificate.RDS_CA_RSA2048_G1,
       credentials: rds.Credentials.fromGeneratedSecret('shop', {
         excludeCharacters: URL_UNSAFE_CHARACTERS,
       }),
@@ -138,7 +141,8 @@ export class BackendStack extends cdk.Stack {
     });
     const logGroup = new logs.LogGroup(this, 'Logs', {
       retention: logs.RetentionDays.TWO_WEEKS,
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      // Kept when a failed deploy rolls the stack back, so its errors can still be read.
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
     });
     const gatewaySecret = secretsmanager.Secret.fromSecretNameV2(
       this,
