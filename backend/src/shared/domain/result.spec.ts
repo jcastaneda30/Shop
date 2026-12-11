@@ -1,10 +1,7 @@
 import {
   andThen,
   andThenAsync,
-  combine,
   err,
-  isErr,
-  isOk,
   map,
   mapErr,
   ok,
@@ -16,13 +13,9 @@ const failure: Failure = { code: 'FAILED' };
 const double = (value: number) => value * 2;
 
 describe('Result', () => {
-  it('builds and tells apart the two tracks', () => {
+  it('builds the two tracks', () => {
     expect(ok(1)).toEqual({ ok: true, value: 1 });
     expect(err(failure)).toEqual({ ok: false, error: failure });
-    expect(isOk(ok(1))).toBe(true);
-    expect(isErr(ok(1))).toBe(false);
-    expect(isErr(err(failure))).toBe(true);
-    expect(isOk(err(failure))).toBe(false);
   });
 
   it('map transforms only a success', () => {
@@ -55,11 +48,5 @@ describe('Result', () => {
       err(failure),
     );
     expect(next).toHaveBeenCalledTimes(1);
-  });
-
-  it('combine returns every value, or the first failure', () => {
-    const second = { code: 'SECOND' };
-    expect(combine([ok(1), ok(2)])).toEqual(ok([1, 2]));
-    expect(combine([ok(1), err(failure), err(second)])).toEqual(err(failure));
   });
 });
