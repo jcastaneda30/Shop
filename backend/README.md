@@ -4,6 +4,72 @@ REST API for the Shop checkout: products, stock, customers, transactions and del
 
 - **Stack:** TypeScript, NestJS 12, PostgreSQL with Prisma, Jest
 - **Architecture:** Hexagonal (Ports & Adapters) with Railway Oriented Programming for use cases
+- **Live:** API <https://api.shop.jaider.dev>, Swagger <https://api.shop.jaider.dev/docs>
+
+## Contents
+
+- [Folder structure](#folder-structure)
+- [Getting started](#getting-started)
+- [Payment events](#payment-events)
+- [Stock release job](#stock-release-job)
+- [Docker images](#docker-images)
+- [API](#api)
+- [Scripts](#scripts)
+- [Test coverage](#test-coverage)
+- [Data model](#data-model)
+- [Deployment](#deployment)
+
+## Folder structure
+
+Each feature owns its three layers. Dependencies point inward only: `infrastructure → application → domain`. Domain and application code is plain TypeScript, with no Nest, Prisma or HTTP imports.
+
+```text
+src/
+  main.ts                 bootstrap
+  configure-app.ts        Helmet, CORS, ValidationPipe, exception filter, Swagger
+  app.module.ts           imports the feature modules
+  shared/
+    domain/               result.ts (Result, ok, err, map, andThen...), shared value objects and ports
+    infrastructure/
+      config/             typed config from env vars, validated at startup
+      http/               error code → HTTP status map, exception filter, Idempotency-Key pipe, Swagger
+      prisma/             PrismaService and PrismaModule
+      clock/, ids/        adapters of the Clock and IdGenerator ports
+  products/               UC-01 list, UC-02 get, UC-03 quote
+  checkout/               UC-04 checkout config; the PaymentGateway port and its HTTP adapter
+  customers/              UC-05 register, UC-06 get
+  transactions/           UC-07 create and pay, UC-08 get (sync on read), UC-09 finalize,
+                          UC-11 handle payment event, UC-12 release stock
+  deliveries/             UC-10 get delivery
+  health/                 GET /health
+  generated/prisma/       generated Prisma client (not versioned)
+
+<feature>/
+  domain/
+    entities/             entities that enforce their own invariants
+    value-objects/        money, quantity, transaction status...
+    errors/               typed error codes of the failure track
+    ports/                repository and service interfaces
+  application/
+    use-cases/            one use case per file, returns Result<Output, Error>
+  infrastructure/
+    http/                 controller and request/response DTOs (class-validator, Swagger)
+    persistence/          Prisma repository and mapper
+    payment-gateway/      gateway adapter (checkout)
+    messaging/            SQS consumer and event checksum verifier (transactions)
+    scheduling/           stock release scheduler (transactions)
+    <feature>.module.ts   wires the ports to their adapters
+
+prisma/
+  schema.prisma           database schema
+  migrations/             versioned migrations
+  seed.ts, seed-data.ts   20 dummy products (idempotent upsert)
+  seed-images/            product images (WebP), credits in docs/seed-image-credits.md
+test/                     end-to-end tests (Supertest, real PostgreSQL, fake gateway)
+docs/database/            data model: diagram, tables, enums, business rules
+```
+
+The use cases are listed with their triggers in [AGENTS.md](AGENTS.md#use-cases).
 
 ## Requirements
 
@@ -51,22 +117,23 @@ Handled and invalid messages are deleted. A message that fails for another reaso
 
 ## Stock release job
 
-Creating a transaction reserves its units. A job inside the backend runs every `STOCK_RELEASE_INTERVAL_MS` (default 1000 ms) and does two things:
+Creating a transaction reserves its units. A job inside the backend runs every `STOCK_RELEASE_INTERVAL_MS` (1000 ms locally, 60 000 ms in AWS) and does two things:
 1. **Expires** `PENDING` transactions past `expires_at` (`TRANSACTION_TTL_MINUTES`, default 15) as `ERROR`. A transaction whose gateway call timed out may still have a payment at the gateway, so it gets one more TTL first, and is then logged as a warning.
 2. **Releases** the stock of every `DECLINED`, `VOIDED` or `ERROR` transaction.
 
 Each release is a conditional update on `stock_released_at`, so the units go back exactly once, even with several instances running the job. Runs never overlap, and a failed run is logged without stopping the next ones.
 
-Finalizing a failed payment does not touch the stock: the job returns it on its next run. So the product's stock can lag up to about one interval (a second) behind a failure.
+Finalizing a failed payment does not touch the stock: the job returns it on its next run. So the product's stock can lag up to about one interval behind a failure.
 
 ## Docker images
 
-One `Dockerfile` (multi-stage, `node:26-alpine`) builds two images. Both run as the unprivileged `node` user and hold no `.env` or secrets: every variable is passed at runtime (in AWS, from Secrets Manager through the ECS task definition).
+One `Dockerfile` (multi-stage, `node:26-alpine`) builds three images. Both run as the unprivileged `node` user and hold no `.env` or secrets: every variable is passed at runtime (in AWS, from Secrets Manager through the ECS task definition).
 
 | Image | Build | What it does |
 |---|---|---|
 | API | `docker build -t shop-backend .` | Runs `node dist/main.js`. Holds only `dist/` and the production dependencies, without the Prisma CLI |
-| Migrations | `docker build --target migrate -t shop-backend-migrate .` | Runs `prisma migrate deploy` and exits. Run it once per deploy, before the API |
+| Migrations | `docker build --target migrate -t shop-backend-migrate .` | Runs `prisma migrate deploy` and exits. In AWS it runs before the API in every new task |
+| Seed | `docker build --target seed -t shop-backend-seed .` | Loads the dummy products and exits. Run once by hand (in AWS, the `SeedCommand` stack output) |
 
 The API does not migrate on start, so its database user needs no permission to change the schema, and a failed migration stops the deploy instead of restarting the API in a loop.
 
@@ -111,9 +178,30 @@ The shared contract with the frontend is [../docs/plans/api-contract.md](../docs
 
 > NestJS 12 ships as ES modules only, while this project compiles to CommonJS. Node loads them through `require(esm)`, and Jest does the same only when Node runs with `--experimental-vm-modules`, so the test scripts start Jest through `node` with that flag. Use the npm scripts instead of calling `jest` directly.
 
+## Test coverage
+
+`npm run test:cov`, 2026-12-10. The build fails below 80 % on any of the four metrics.
+
+| Statements | Branches | Functions | Lines | Suites | Tests |
+|---|---|---|---|---|---|
+| 95.58 % | 86.84 % | 93.28 % | 96.08 % | 52 | 308 |
+
+What the unit tests cover:
+- **Entities and value objects:** every invariant.
+- **Use cases:** with in-memory fakes of the ports, the success track and every error code.
+- **Repositories:** with a mocked Prisma, including the conditional updates that affect no row (stock reserved by someone else, transaction already final, stock already released).
+- **Controllers:** request DTO → use case input and error code → HTTP status.
+- **Risks** (unit or end-to-end): the last unit bought twice at once, a double click on pay, a transaction synced twice, the stock of a failed payment returned twice, an amount sent in the body, a forged payment event.
+
+The end-to-end tests (`npm run test:e2e`) run the whole API against PostgreSQL and LocalStack, with the payment gateway replaced by a fake.
+
 ## Data model
 
 PostgreSQL schema, managed with Prisma (`prisma/schema.prisma`, migrations in `prisma/migrations/`), with the tables `customer`, `product`, `product_image`, `transaction` and `delivery`. Stock is reserved when a transaction is created and returned by the stock release job if the payment fails or expires.
 
 - Diagram, tables, enums and business rules: [docs/database/README.md](docs/database/README.md)
 - Schema source ([dbdiagram.io](https://dbdiagram.io)): [docs/database/schema.dbml](docs/database/schema.dbml)
+
+## Deployment
+
+AWS: ECS Fargate behind API Gateway, RDS PostgreSQL, SQS for the payment events, CloudFront and S3 for the images, all defined with AWS CDK and deployed by GitHub Actions from `main`. See [../infra/README.md](../infra/README.md) and the architecture diagram in the [root README](../README.md#architecture).
