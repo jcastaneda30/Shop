@@ -77,7 +77,6 @@ src/
   services/        HTTP clients: backend API and gateway tokenization; API types,
                    type guards and contract fixtures
   lib/             pure helpers: cn, card validation, formatting
-dev/               fixtures server for manual checks without the backend
 ```
 
 Import from `src` with the `@/` alias, for example `import { Button } from '@/components/ui/button'`.

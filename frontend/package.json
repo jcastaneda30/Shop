@@ -10,8 +10,7 @@
     "lint": "oxlint",
     "test": "jest",
     "test:cov": "jest --coverage",
-    "preview": "vite preview",
-    "dev:fixtures": "node dev/fixtures-server.mjs"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
