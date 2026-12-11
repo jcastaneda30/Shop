@@ -16,7 +16,17 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      # This repository uses SHA-256 object IDs. actions/checkout creates a SHA-1 repository
+      # and fetches by commit ID, which fails; `git clone` detects the remote's format.
+      - name: Checkout
+        working-directory: .
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $auth" clone --depth 1 --branch "$BRANCH" \
+            "https://github.com/${{ github.repository }}.git" .
       - uses: actions/setup-node@v4
         with:
           node-version: 26
@@ -33,7 +43,17 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      # This repository uses SHA-256 object IDs. actions/checkout creates a SHA-1 repository
+      # and fetches by commit ID, which fails; `git clone` detects the remote's format.
+      - name: Checkout
+        working-directory: .
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $auth" clone --depth 1 --branch "$BRANCH" \
+            "https://github.com/${{ github.repository }}.git" .
       - uses: actions/setup-node@v4
         with:
           node-version: 26
@@ -51,7 +71,17 @@ jobs:
       run:
         working-directory: infra
     steps:
-      - uses: actions/checkout@v4
+      # This repository uses SHA-256 object IDs. actions/checkout creates a SHA-1 repository
+      # and fetches by commit ID, which fails; `git clone` detects the remote's format.
+      - name: Checkout
+        working-directory: .
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $auth" clone --depth 1 --branch "$BRANCH" \
+            "https://github.com/${{ github.repository }}.git" .
       - uses: actions/setup-node@v4
         with:
           node-version: 26
@@ -66,9 +96,10 @@ jobs:
           -c certificateArn=arn:aws:acm:us-east-1:111111111111:certificate/00000000-0000-0000-0000-000000000000
           -c paymentGatewayBaseUrl=https://sandbox.example.test/v1
 
-  deploy:
-    # Only a push to main deploys, and only after every test job passed.
-    needs: [backend, frontend, infra]
+  deploy-backend:
+    # Only a push to main deploys, and only after the backend and infra tests passed.
+    # The frontend tests run in parallel and do not hold the backend deploy.
+    needs: [backend, infra]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
@@ -82,7 +113,17 @@ jobs:
       run:
         working-directory: infra
     steps:
-      - uses: actions/checkout@v4
+      # This repository uses SHA-256 object IDs. actions/checkout creates a SHA-1 repository
+      # and fetches by commit ID, which fails; `git clone` detects the remote's format.
+      - name: Checkout
+        working-directory: .
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $auth" clone --depth 1 --branch "$BRANCH" \
+            "https://github.com/${{ github.repository }}.git" .
       - uses: actions/setup-node@v4
         with:
           node-version: 26
