@@ -1,6 +1,6 @@
 # AWS deployment from CI — design
 
-Date: 2026-12-10 · Status: draft, awaiting approval · Replaces the architecture in [backend 14b](../../plans/backend/14b-deploy-ecs.md) and extends [frontend 10b](../../plans/frontend/10b-deploy.md).
+Date: 2026-12-10 · Status: approved 2026-12-10 · Replaces the architecture in [backend 14b](../../plans/backend/14b-deploy-ecs.md) and extends [frontend 10b](../../plans/frontend/10b-deploy.md).
 
 ## Intent
 
@@ -80,7 +80,7 @@ Browser ──HTTPS── <id>.cloudfront.net ─► CloudFront ─► S3 produc
 ### Backend service
 
 - One CDK stack, `ShopBackendStack`, holding network, database, queue, images, ECS and API Gateway (one stack avoids cross-stack churn; split later if it grows).
-- ECS cluster, Fargate service, desired count 1, 0.5 vCPU / 1 GB, ARM64 if the image builds for it on the runner, otherwise x86_64. Circuit breaker with rollback on.
+- ECS cluster, Fargate service, desired count 1, 0.5 vCPU / 1 GB, x86_64 (the GitHub runner builds it natively; ARM would need emulation). Circuit breaker with rollback on.
 - Image built from `backend/Dockerfile` by CDK (`ContainerImage.fromAsset`), pushed to the bootstrap ECR repository during `cdk deploy`.
 - **Migrations as an init container:** the task definition has a non-essential `migrate` container (Dockerfile target `migrate`), and the `api` container depends on it with condition `SUCCESS`. Every new task runs `prisma migrate deploy` first (idempotent, takes an advisory lock). This needs no extra CI permissions, unlike an `aws ecs run-task` step.
 - **DATABASE_URL:** ECS injects the RDS secret's fields (`host`, `port`, `username`, `password`, `dbname`) as separate secret env vars. The backend composes `DATABASE_URL` from them when `DATABASE_URL` itself is not set, in one helper used by both `app-config.ts` and `prisma.config.ts`. Local development keeps using `DATABASE_URL`.
@@ -112,7 +112,7 @@ Browser ──HTTPS── <id>.cloudfront.net ─► CloudFront ─► S3 produc
 
 - Existing `ShopFrontendStack`, given `domainName=shop.jaider.dev` and the same certificate.
 - Its CSP needs the images host, which is a token from the backend stack. `assertHost` must skip unresolved tokens (`cdk.Token.isUnresolved`).
-- New `BucketDeployment` of `frontend/dist` into the site bucket, with the cache headers of 10a and a CloudFront invalidation of `/index.html`. `dist` is built in CI before `cdk deploy`, with `VITE_API_URL=https://api.shop.jaider.dev` and `VITE_PAYMENT_GATEWAY_URL` from a GitHub variable.
+- New `BucketDeployment` of `frontend/dist` into the site bucket, with the cache headers of 10a and a CloudFront invalidation of `/index.html`. `dist` is built in CI before `cdk deploy`, with `VITE_API_URL=https://api.shop.jaider.dev` and `VITE_PAYMENT_GATEWAY_URL` from the `PAYMENT_GATEWAY_BASE_URL` GitHub variable.
 
 ### Seed data (once)
 
@@ -133,9 +133,9 @@ One workflow, `.github/workflows/ci.yml`:
   1. `aws-actions/configure-aws-credentials` with `AWS_DEPLOY_ROLE_ARN`.
   2. Build the frontend with the production `VITE_*` values.
   3. `npx cdk deploy --all --require-approval never` with context from GitHub variables.
-  4. Smoke test: `curl -f https://api.shop.jaider.dev/health` (skipped until the DNS record exists, see below).
+  4. Smoke test: `curl -f <ApiEndpoint>/health`, the default `execute-api` URL from the stack outputs, so it works before the Cloudflare record exists.
 
-New GitHub variables in `production`: `PAYMENT_GATEWAY_BASE_URL`, `VITE_PAYMENT_GATEWAY_URL`, `PAYMENT_GATEWAY_API_DOMAIN` (host for the CSP).
+New GitHub variable in `production`: `PAYMENT_GATEWAY_BASE_URL`. The frontend's `VITE_PAYMENT_GATEWAY_URL` uses the same value, and the CSP host is derived from it.
 
 ## Manual steps (once, documented in `infra/README.md`)
 
@@ -172,6 +172,5 @@ The 20 USD budget alert will fire; the owner knows.
 ## Left to the builder
 
 - Exact CDK construct layout inside `ShopBackendStack` (constructs per area are fine).
-- How the CI creates LocalStack resources (reuse `backend/localstack/init.sh` if possible).
-- ARM vs x86 for the task, depending on what builds reliably on the GitHub runner.
+- Nothing structural: the plan fixes the remaining choices (e2e in CI via `docker compose up -d --wait`, which reuses `init.sh`).
 - Commit and branch names, following the repo's conventions (`chore/…`, `ci/…`).
