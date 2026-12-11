@@ -4,6 +4,17 @@ Mobile-oriented SPA for the Shop checkout: product page, credit card and deliver
 
 - **Stack:** TypeScript, React 19, Vite, Tailwind CSS 4, shadcn/ui (Radix, Lucide icons), Redux, Jest + Testing Library
 - **Architecture:** Flux (Redux) with state recovery after page refresh
+- **Live:** <https://shop.jaider.dev>
+
+## Contents
+
+- [Getting started](#getting-started)
+- [Scripts](#scripts)
+- [Folder structure](#folder-structure)
+- [State management](#state-management)
+- [Security](#security)
+- [Test coverage](#test-coverage)
+- [Deployment](#deployment)
 
 ## Requirements
 
@@ -24,42 +35,11 @@ npm run dev
 
 Only variables prefixed with `VITE_` reach the browser bundle, so they must never hold secrets.
 
-## Running against fixtures
-
-The fixtures server answers every endpoint of the [API contract](../docs/plans/api-contract.md) from the contract fixtures, so every screen can be checked in the browser without the backend. It is a development tool (`dev/fixtures-server.mjs`, Node only, no dependencies): it is not part of the bundle or of the coverage.
-
-```bash
-npm run dev:fixtures
-# in another terminal
-VITE_API_URL=http://localhost:3001 VITE_PAYMENT_GATEWAY_URL=http://localhost:3001/gateway npm run dev
-```
-
-`GET /checkout/config` also returns `tokenizationKey`: by default the imitation's own RSA public key, so the card form works offline.
-
-To check the card tokenization against the payment gateway's real sandbox, start the fixtures server with the sandbox public key and API URL, and point the app at the same URL. At startup the server fetches the tokenization key once (`GET <sandbox API URL>/tokens/keys/tokenization`, with the public key as Bearer) and serves it in the config, as the backend does, because the browser cannot read that endpoint. Both values come from the test instructions, never from the repo:
-
-```bash
-FIXTURES_GATEWAY_PUBLIC_KEY=<sandbox public key> FIXTURES_GATEWAY_URL=<sandbox API URL> npm run dev:fixtures
-# in another terminal
-VITE_API_URL=http://localhost:3001 VITE_PAYMENT_GATEWAY_URL=<sandbox API URL> npm run dev
-```
-
-Scripted behavior:
-
-| Case | Behavior |
-|---|---|
-| Catalog | 20 products in two pages; "Vintage Camera" has no stock, "Desk Lamp" has no images, "Wireless Headphones" has 6 images |
-| Quantity above 5, or above the stock | `409 INSUFFICIENT_STOCK` on the quote and on `POST /transactions` |
-| `POST /transactions` | `201 PENDING`; the same `Idempotency-Key` returns `200` with the same transaction |
-| `GET /transactions/:id` | Final on the 3rd call: `APPROVED`, or `DECLINED` for a card ending in `1111` |
-| `/gateway/*` | Imitates the payment gateway's tokenization: serves an RSA key and returns a token for an encrypted VISA or MasterCard |
-
 ## Scripts
 
 | Script | Description |
 |---|---|
 | `npm run dev` | Start the Vite dev server |
-| `npm run dev:fixtures` | Start the fixtures server on port 3001 |
 | `npm run build` | Type-check (`tsc -b`) and build to `dist/` |
 | `npm run typecheck` | Type-check the app, the tests and the Vite config |
 | `npm run preview` | Serve the production build locally |
@@ -143,4 +123,19 @@ On load, the stored value is checked with a type guard and its version. Anything
 
 ## Test coverage
 
-> Pending: results will be added here as the checkout is implemented.
+`npm run test:cov`, 2026-12-10. The build fails below 80 % on any of the four metrics.
+
+| Statements | Branches | Functions | Lines | Suites | Tests |
+|---|---|---|---|---|---|
+| 98.46 % | 95.14 % | 99.09 % | 99.07 % | 47 | 431 |
+
+What the tests cover:
+- **Slices and thunks:** every checkout step, with the API, the payment gateway and the card token vault replaced by fakes through the thunk extra argument.
+- **Components:** rendered with Testing Library and used as a customer would: product list, search and paging, product page and gallery, the checkout modal and its validation, the summary backdrop, the payment progress and the result, approved or declined.
+- **The full flow:** `checkoutFlow.test.tsx` goes from the product list to a paid purchase and back to the product with the stock refreshed.
+- **Refresh recovery:** the persisted whitelist, a corrupted or old `localStorage` value, and polling resuming after a refresh.
+- **Card validation:** Luhn, expiry, CVC, holder, and VISA and MasterCard detection.
+
+## Deployment
+
+The build (`npm run build`) is a static SPA. GitHub Actions builds it with `VITE_API_URL=https://api.shop.jaider.dev` and the CDK `ShopFrontendStack` publishes it to a private S3 bucket behind CloudFront on `shop.jaider.dev`, with security headers and a CSP. See [../infra/README.md](../infra/README.md) and the architecture diagram in the [root README](../README.md#architecture).
