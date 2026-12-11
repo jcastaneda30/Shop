@@ -23,7 +23,7 @@ Browser ──HTTPS── <id>.cloudfront.net ─► CloudFront ─► S3 produc
 ## CI deploy setup (done once, 2026-12-10)
 
 - Account `666809319313`, `us-east-1`, `cdk bootstrap` done.
-- IAM role `shop-github-deploy`, trusted through GitHub OIDC only for this repo's `production` environment; it may only assume the `cdk-hnb659fds-*` roles.
+- IAM role `shop-github-deploy`, trusted through GitHub OIDC only for this repo's `production` environment; it may only assume the `cdk-hnb659fds-*` roles. GitHub sends the `sub` claim with the owner and repository IDs, so the trust condition is `repo:jcastaneda30@119982731/Shop@1490084304:environment:production` (a recreated repository with the same name gets another ID and cannot use the role).
 - Secrets Manager secret `shop/payment-gateway` with `PAYMENT_GATEWAY_PUBLIC_KEY`, `PAYMENT_GATEWAY_PRIVATE_KEY`, `PAYMENT_GATEWAY_INTEGRITY_SECRET`, `PAYMENT_GATEWAY_EVENTS_SECRET` (created by hand, never in code).
 - GitHub environment `production` (branch `main`) variables: `AWS_REGION`, `AWS_DEPLOY_ROLE_ARN`, `CERTIFICATE_ARN`, `PAYMENT_GATEWAY_BASE_URL`.
 
