@@ -30,6 +30,11 @@ describe('BackendStack: network, database, queue and images', () => {
     });
   });
 
+  it('pins the RDS CA to the first certificate of the bundle the images ship', () => {
+    // prisma migrate deploy trusts only the first certificate of DB_SSL_ROOT_CERT.
+    template.hasResourceProperties('AWS::RDS::DBInstance', { CACertificateIdentifier: 'rds-ca-rsa2048-g1' });
+  });
+
   it('generates a URL-safe database password', () => {
     const secrets = template.findResources('AWS::SecretsManager::Secret', {
       Properties: { GenerateSecretString: Match.anyValue() },
@@ -126,7 +131,7 @@ describe('BackendStack: service and API', () => {
     expect(environment.map((e) => e.Name)).not.toEqual(expect.arrayContaining([expect.stringMatching(/KEY|SECRET|PASSWORD/)]));
     expect(environment).toEqual(
       expect.arrayContaining([
-        { Name: 'DB_SSL_ROOT_CERT', Value: '/app/certs/rds-global-bundle.pem' },
+        { Name: 'DB_SSL_ROOT_CERT', Value: '/app/certs/rds-us-east-1-bundle.pem' },
         { Name: 'CORS_ORIGIN', Value: 'https://shop.jaider.dev' },
       ]),
     );
@@ -167,5 +172,11 @@ describe('BackendStack: service and API', () => {
     const groups = Object.values(template.findResources('AWS::Logs::LogGroup'));
     expect(groups.length).toBeGreaterThan(0);
     for (const group of groups) expect(group.Properties.RetentionInDays).toBe(14);
+  });
+
+  it('keeps the logs when a failed deploy rolls the stack back', () => {
+    for (const group of Object.values(template.findResources('AWS::Logs::LogGroup'))) {
+      expect(group.DeletionPolicy).toBe('Retain');
+    }
   });
 });
