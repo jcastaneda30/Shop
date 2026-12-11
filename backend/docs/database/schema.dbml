@@ -1,0 +1,108 @@
+// Shop: single seller
+// Amounts in cents (integer), currency COP
+// Table naming: singular, snake_case
+// Paste into https://dbdiagram.io to render the diagram
+
+Enum transaction_status {
+  PENDING
+  APPROVED
+  DECLINED
+  VOIDED
+  ERROR
+}
+
+Enum delivery_status {
+  PENDING     [note: 'Approved, preparing shipment']
+  IN_TRANSIT
+  DELIVERED
+}
+
+Table customer {
+  id uuid [pk]
+  full_name varchar(120) [not null]
+  email varchar(254) [not null, unique, note: 'Identifies the guest customer; required by the payment gateway']
+  phone varchar(20) [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table product {
+  id uuid [pk]
+  name varchar(120) [not null]
+  description text [not null]
+  price_in_cents integer [not null]
+  stock integer [not null, note: 'Available units; reserved while a transaction is PENDING']
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table product_image {
+  id uuid [pk]
+  product_id uuid [not null, ref: > product.id]
+  object_key varchar(300) [not null, note: 'Key in the images bucket; the URL is IMAGES_BASE_URL + key']
+  alt_text varchar(200) [not null]
+  position smallint [not null, default: 0, note: '0 = main image']
+  width smallint [not null]
+  height smallint [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (product_id, position) [unique]
+  }
+}
+
+Table transaction {
+  id uuid [pk]
+  reference varchar(64) [not null, unique, note: 'Our reference sent to the gateway (integrity signature)']
+  idempotency_key uuid [not null, unique, note: 'Idempotency-Key header of POST /transactions']
+  request_fingerprint varchar(64) [not null, note: 'SHA-256 of the normalized request body; detects a reused key']
+  customer_id uuid [not null, ref: > customer.id]
+  product_id uuid [not null, ref: > product.id]
+  quantity integer [not null, note: 'Units reserved from product stock']
+
+  // Snapshot of amounts at purchase time
+  unit_price_in_cents integer [not null]
+  product_amount_in_cents integer [not null, note: 'unit_price * quantity']
+  base_fee_in_cents integer [not null]
+  delivery_fee_in_cents integer [not null]
+  total_in_cents integer [not null]
+  currency char(3) [not null, default: 'COP']
+
+  // Snapshot of the shipping address at purchase time
+  shipping_recipient_name varchar(120) [not null]
+  shipping_recipient_phone varchar(20) [not null]
+  shipping_address_line_1 varchar(200) [not null]
+  shipping_address_line_2 varchar(200)
+  shipping_city varchar(100) [not null]
+  shipping_region varchar(100) [not null, note: 'Department / state']
+  shipping_postal_code varchar(12)
+  shipping_country char(2) [not null]
+
+  status transaction_status [not null, default: 'PENDING']
+  external_payment_id varchar(64) [unique, note: 'Gateway transaction id; null until the payment is sent']
+  status_message varchar(255)
+
+  payment_attempted_at timestamptz [note: 'When the payment was sent to the gateway; set before the call']
+  expires_at timestamptz [not null, note: 'A PENDING transaction never sent to the gateway expires after this']
+  finalized_at timestamptz
+  stock_released_at timestamptz [note: 'When the stock release job returned the units of a failed transaction']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (status, expires_at)
+    id [name: 'transaction_unreleased_failed_idx', note: "Partial: WHERE status IN ('DECLINED','VOIDED','ERROR') AND stock_released_at IS NULL"]
+  }
+}
+
+Table delivery {
+  id uuid [pk]
+  transaction_id uuid [not null, unique, ref: - transaction.id]
+  status delivery_status [not null, default: 'PENDING']
+
+  shipped_at timestamptz
+  delivered_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}

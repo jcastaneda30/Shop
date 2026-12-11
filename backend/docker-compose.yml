@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop
+      POSTGRES_DB: shop
+    ports:
+      - '5433:5432' # 5433 on the host, to avoid clashing with a local PostgreSQL
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    configs:
+      - source: postgres-init
+        target: /docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U shop -d shop']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  localstack:
+    image: localstack/localstack:4
+    environment:
+      SERVICES: sqs,s3
+      AWS_DEFAULT_REGION: us-east-1
+    ports:
+      - '4566:4566'
+    configs:
+      - source: localstack-init
+        target: /etc/localstack/init/ready.d/init.sh
+        mode: 0755
+    healthcheck:
+      test: ['CMD-SHELL', 'awslocal sqs get-queue-url --queue-name payment-events']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+configs:
+  # Inline content avoids bind mounts, which Docker Desktop may refuse to share.
+  postgres-init:
+    content: |
+      -- Separate database for the e2e tests, so they never touch development data.
+      CREATE DATABASE shop_test;
+  localstack-init:
+    file: ./localstack/init.sh
+
+volumes:
+  postgres-data:

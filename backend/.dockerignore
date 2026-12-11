@@ -1,0 +1,17 @@
+.env
+.env.*
+node_modules
+dist
+coverage
+test
+**/*.spec.ts
+src/generated
+*.tsbuildinfo
+docs
+localstack
+docker-compose.yml
+prisma/seed-images
+prisma/upload-seed-images.ts
+Dockerfile
+.dockerignore
+*.md

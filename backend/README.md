@@ -1,0 +1,108 @@
+# Backend
+
+REST API for the Shop checkout: products, stock, customers, transactions and deliveries.
+
+- **Stack:** TypeScript, NestJS 12, PostgreSQL with Prisma, Jest
+- **Architecture:** Hexagonal (Ports & Adapters) with Railway Oriented Programming for use cases
+
+## Requirements
+
+- Node.js 26 (npm 11)
+
+## Local services
+
+`docker compose up -d` starts:
+
+| Service | Host port | Contents |
+|---|---|---|
+| PostgreSQL 17 | 5433 | Databases `shop` (development) and `shop_test` (e2e tests). User and password `shop` |
+| LocalStack (SQS, S3) | 4566 | Queues `payment-events` and `payment-events-dlq`, bucket `product-images` |
+
+PostgreSQL uses host port 5433 so it does not clash with a PostgreSQL installed on the machine. `docker compose ps` shows both services as healthy once they are ready.
+
+## Getting started
+
+```bash
+docker compose up -d
+cp .env.example .env        # then set the sandbox keys of the payment gateway
+npm ci                      # also generates the Prisma client
+npx prisma migrate dev      # applies the migrations
+npx prisma db seed          # 20 dummy products; safe to run again
+npm run seed:images         # uploads prisma/seed-images to the bucket
+npm run start:dev
+```
+
+The app refuses to start when an env var is missing or invalid, and lists every problem at once. The payment gateway URL must be the sandbox.
+
+The API listens on `PORT` (default `3000`). `GET /health` returns `{ "status": "ok" }`.
+
+## Payment events
+
+The final status of a payment reaches the backend in two ways:
+- the frontend polls `GET /transactions/:id`, which syncs with the gateway on read;
+- the gateway's events, read from the `payment-events` SQS queue.
+
+The queue consumer starts only when `PAYMENT_EVENTS_QUEUE_URL` is set. For each message it:
+1. checks the event's checksum with `PAYMENT_GATEWAY_EVENTS_SECRET`;
+2. asks the gateway for the real status;
+3. finalizes the transaction.
+
+Handled and invalid messages are deleted. A message that fails for another reason, such as the gateway not answering, stays in the queue and is retried. After 5 receives, SQS moves it to `payment-events-dlq`.
+
+## Stock release job
+
+Creating a transaction reserves its units. A job inside the backend runs every `STOCK_RELEASE_INTERVAL_MS` (default 1000 ms) and does two things:
+1. **Expires** `PENDING` transactions past `expires_at` (`TRANSACTION_TTL_MINUTES`, default 15) as `ERROR`. A transaction whose gateway call timed out may still have a payment at the gateway, so it gets one more TTL first, and is then logged as a warning.
+2. **Releases** the stock of every `DECLINED`, `VOIDED` or `ERROR` transaction.
+
+Each release is a conditional update on `stock_released_at`, so the units go back exactly once, even with several instances running the job. Runs never overlap, and a failed run is logged without stopping the next ones.
+
+Finalizing a failed payment does not touch the stock: the job returns it on its next run. So the product's stock can lag up to about one interval (a second) behind a failure.
+
+## Docker images
+
+One `Dockerfile` (multi-stage, `node:26-alpine`) builds two images. Both run as the unprivileged `node` user and hold no `.env` or secrets: every variable is passed at runtime (in AWS, from Secrets Manager through the ECS task definition).
+
+| Image | Build | What it does |
+|---|---|---|
+| API | `docker build -t shop-backend .` | Runs `node dist/main.js`. Holds only `dist/` and the production dependencies, without the Prisma CLI |
+| Migrations | `docker build --target migrate -t shop-backend-migrate .` | Runs `prisma migrate deploy` and exits. Run it once per deploy, before the API |
+
+The API does not migrate on start, so its database user needs no permission to change the schema, and a failed migration stops the deploy instead of restarting the API in a loop.
+
+Run both locally against the Compose services (from inside a container, the host is `host.docker.internal`):
+
+```bash
+DB=postgresql://shop:shop@host.docker.internal:5433/shop
+
+docker run --rm -e DATABASE_URL=$DB shop-backend-migrate
+
+docker run --rm -p 3000:3000 --env-file .env \
+  -e DATABASE_URL=$DB \
+  -e AWS_ENDPOINT_URL=http://host.docker.internal:4566 \
+  -e PAYMENT_EVENTS_QUEUE_URL=http://host.docker.internal:4566/000000000000/payment-events \
+  shop-backend
+
+curl localhost:3000/health   # { "status": "ok" }
+```
+
+## Scripts
+
+| Script | Description |
+|---|---|
+| `npm run start:dev` | Start in watch mode |
+| `npm run build` | Compile to `dist/` |
+| `npm run start:prod` | Run the compiled app |
+| `npm run lint` | ESLint + Prettier |
+| `npm test` | Unit tests (`src/**/*.spec.ts`) |
+| `npm run test:cov` | Unit tests with coverage; fails below 80 % (lines, branches, functions, statements) |
+| `npm run test:e2e` | End-to-end tests (`test/**/*.e2e-spec.ts`) against the `shop_test` database (`TEST_DATABASE_URL`), migrated and seeded before the run. The payment events test needs LocalStack |
+
+> NestJS 12 ships as ES modules only, while this project compiles to CommonJS. Node loads them through `require(esm)`, and Jest does the same only when Node runs with `--experimental-vm-modules`, so the test scripts start Jest through `node` with that flag. Use the npm scripts instead of calling `jest` directly.
+
+## Data model
+
+PostgreSQL schema, managed with Prisma (`prisma/schema.prisma`, migrations in `prisma/migrations/`), with the tables `customer`, `product`, `product_image`, `transaction` and `delivery`. Stock is reserved when a transaction is created and returned by the stock release job if the payment fails or expires.
+
+- Diagram, tables, enums and business rules: [docs/database/README.md](docs/database/README.md)
+- Schema source ([dbdiagram.io](https://dbdiagram.io)): [docs/database/schema.dbml](docs/database/schema.dbml)
