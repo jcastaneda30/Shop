@@ -62,57 +62,7 @@ Neither path trusts the status it is told: a gateway event only triggers a sync,
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    user([Customer browser])
-    gw([Payment gateway<br/>sandbox])
-
-    subgraph cf [Cloudflare DNS · jaider.dev · DNS only]
-        dnsApp[shop.jaider.dev<br/>CNAME]
-        dnsApi[api.shop.jaider.dev<br/>CNAME]
-    end
-
-    subgraph aws [AWS us-east-1]
-        acm[ACM certificate<br/>shop + api.shop]
-
-        subgraph fe [ShopFrontendStack]
-            cfApp[CloudFront<br/>TLS 1.2+, HTTP/2 and 3<br/>security headers, CSP]
-            s3App[(S3 bucket<br/>SPA build, private)]
-        end
-
-        subgraph be [ShopBackendStack]
-            apigw[API Gateway HTTP API<br/>custom domain, throttling]
-            sqs[[SQS payment-events]]
-            dlq[[SQS DLQ<br/>after 5 receives]]
-            subgraph vpc [VPC · 2 AZs · no NAT]
-                link[VPC Link]
-                ecs[ECS Fargate task<br/>migrate container → NestJS API :3000]
-                rds[(RDS PostgreSQL 17<br/>isolated subnets, TLS)]
-            end
-            map[Cloud Map<br/>shop.internal]
-            sm[Secrets Manager<br/>DB credentials, gateway keys]
-            cfImg[CloudFront images]
-            s3Img[(S3 product images<br/>WebP, private)]
-            logs[CloudWatch Logs]
-        end
-    end
-
-    user -->|HTTPS| dnsApp --> cfApp --> s3App
-    user -->|HTTPS| dnsApi --> apigw
-    user -->|HTTPS images| cfImg --> s3Img
-    user -->|card tokenization| gw
-    gw -->|POST /payment-events| apigw
-    apigw -->|POST /payment-events| sqs
-    sqs -.-> dlq
-    apigw -->|everything else| link --> map --> ecs
-    ecs --> rds
-    ecs -->|poll messages| sqs
-    ecs -->|payments, status| gw
-    sm -.->|injected at start| ecs
-    ecs -.-> logs
-    acm -.-> cfApp
-    acm -.-> apigw
-```
+![AWS architecture: Cloudflare DNS, CloudFront and S3 for the app, API Gateway with SQS and a VPC with ECS Fargate and RDS PostgreSQL, deployed by GitHub Actions with AWS CDK](docs/architecture/aws-architecture.png)
 
 - **Cloudflare** only holds the DNS of `jaider.dev`. Both records are **DNS only** (grey cloud), so TLS ends at AWS with the ACM certificate.
 - **Frontend:** the SPA build lives in a private S3 bucket behind CloudFront (Origin Access Control). Hashed assets are cached for a year; `index.html` is never cached and is invalidated on each deploy. CloudFront adds HSTS, CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy`.
