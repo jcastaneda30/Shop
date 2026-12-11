@@ -40,12 +40,14 @@ Every endpoint. Swagger must show the same shapes as [../api-contract.md](../api
 
   E2E: the 11th `POST /transactions` in a minute returns 429 `RATE_LIMITED`.
 
-- [ ] **Step 2: Swagger**
+- [x] **Step 2: Swagger**
 
   - `SwaggerModule` at `/docs`, with the JSON at `/docs-json`.
   - Document the `Idempotency-Key` header and every error code per route.
   - `/docs` stays public in production, because the requirements ask for a public Swagger URL.
   - Helmet's CSP must allow the Swagger UI on `/docs` only.
+
+  Done: no CSP change was needed, because the Swagger UI loads without inline scripts. The docs do not list `429 RATE_LIMITED`: rate limiting is handled by API Gateway throttling, not by the backend.
 
 - [ ] **Step 3: Contract test**
 

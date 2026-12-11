@@ -86,6 +86,17 @@ docker run --rm -p 3000:3000 --env-file .env \
 curl localhost:3000/health   # { "status": "ok" }
 ```
 
+## API
+
+The OpenAPI (Swagger) docs list every endpoint, its request and response shapes, the `Idempotency-Key` header of `POST /transactions` and the error codes of each route. They are public on purpose.
+
+| | Swagger UI | OpenAPI JSON |
+|---|---|---|
+| Local | <http://localhost:3000/docs> | <http://localhost:3000/docs-json> |
+| Public | <https://api.shop.jaider.dev/docs> | <https://api.shop.jaider.dev/docs-json> |
+
+The shared contract with the frontend is [../docs/plans/api-contract.md](../docs/plans/api-contract.md).
+
 ## Scripts
 
 | Script | Description |

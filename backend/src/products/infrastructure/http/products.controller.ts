@@ -1,4 +1,11 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import {
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
+import { ApiErrorResponses } from '../../../shared/infrastructure/http/error-response.dto';
 import { sendResult } from '../../../shared/infrastructure/http/send-result';
 import { GetProductUseCase } from '../../application/use-cases/get-product-use-case';
 import { QuotePurchaseUseCase } from '../../application/use-cases/quote-purchase-use-case';
@@ -9,6 +16,7 @@ import { ProductResponseDto } from './dto/product-response.dto';
 import { QuoteQueryDto } from './dto/quote-query.dto';
 import { QuoteResponseDto } from './dto/quote-response.dto';
 
+@ApiTags('products')
 @Controller('products')
 export class ProductsController {
   constructor(
@@ -18,6 +26,11 @@ export class ProductsController {
   ) {}
 
   @Get()
+  @ApiOperation({
+    summary: 'List the active products, 15 per page, optionally by name',
+  })
+  @ApiOkResponse({ type: ProductListResponseDto })
+  @ApiErrorResponses('VALIDATION_ERROR')
   async list(
     @Query() query: ListProductsQueryDto,
   ): Promise<ProductListResponseDto> {
@@ -29,6 +42,10 @@ export class ProductsController {
   }
 
   @Get(':id')
+  @ApiOperation({ summary: 'Get a product with its images' })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOkResponse({ type: ProductResponseDto })
+  @ApiErrorResponses('VALIDATION_ERROR', 'PRODUCT_NOT_FOUND')
   async get(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ): Promise<ProductResponseDto> {
@@ -37,6 +54,16 @@ export class ProductsController {
   }
 
   @Get(':id/quote')
+  @ApiOperation({
+    summary: 'Quote a purchase: amounts and fees, without reserving stock',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOkResponse({ type: QuoteResponseDto })
+  @ApiErrorResponses(
+    'VALIDATION_ERROR',
+    'PRODUCT_NOT_FOUND',
+    'INSUFFICIENT_STOCK',
+  )
   async quote(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Query() query: QuoteQueryDto,
