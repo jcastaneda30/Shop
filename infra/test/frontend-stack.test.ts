@@ -46,6 +46,16 @@ describe('FrontendStack', () => {
     });
   });
 
+  it('accepts a token as images domain', () => {
+    expect(
+      () =>
+        new FrontendStack(new cdk.App(), 'Token', {
+          ...props,
+          imagesDomain: cdk.Token.asString({ Ref: 'X' }),
+        }),
+    ).not.toThrow();
+  });
+
   it('enforces TLS 1.2+ when a custom domain certificate is given', () => {
     const custom = Template.fromStack(
       new FrontendStack(new cdk.App(), 'Custom', {

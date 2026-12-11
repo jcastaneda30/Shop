@@ -1,28 +1,25 @@
 #!/usr/bin/env node
 import * as cdk from 'aws-cdk-lib';
+import { BackendStack } from '../lib/backend-stack';
+import { readDeployConfig } from '../lib/deploy-config';
 import { FrontendStack } from '../lib/frontend-stack';
 
 const app = new cdk.App();
+const config = readDeployConfig((key) => app.node.tryGetContext(key));
+const env = { account: '666809319313', region: 'us-east-1' };
 
-const domainName = app.node.tryGetContext('domainName') as string | undefined;
-const certificateArn = app.node.tryGetContext('certificateArn') as string | undefined;
-if (Boolean(domainName) !== Boolean(certificateArn)) {
-  throw new Error('Pass both domainName and certificateArn context values, or neither.');
-}
-
-// Required context values (cdk synth -c apiDomain=... -c imagesDomain=... -c paymentGatewayApiDomain=...).
-// Bare host names, no scheme. The backend stacks are added to this app later.
-function requireContext(key: string): string {
-  const value = app.node.tryGetContext(key);
-  if (typeof value !== 'string' || value.length === 0) {
-    throw new Error(`Missing CDK context value "${key}". Pass it with -c ${key}=<host>.`);
-  }
-  return value;
-}
+const backend = new BackendStack(app, 'ShopBackendStack', {
+  env,
+  apiDomainName: config.apiDomainName,
+  certificateArn: config.certificateArn,
+  appOrigin: `https://${config.appDomainName}`,
+  paymentGatewayBaseUrl: config.paymentGatewayBaseUrl,
+  paymentGatewaySecretName: 'shop/payment-gateway',
+});
 
 new FrontendStack(app, 'ShopFrontendStack', {
-  apiDomain: requireContext('apiDomain'),
-  imagesDomain: requireContext('imagesDomain'),
-  paymentGatewayApiDomain: requireContext('paymentGatewayApiDomain'),
-  customDomain: domainName && certificateArn ? { domainName, certificateArn } : undefined,
+  env,
+  apiDomain: config.apiDomainName,
+  imagesDomain: backend.imagesDomainName,
+  paymentGatewayApiDomain: config.paymentGatewayApiDomain,
 });
