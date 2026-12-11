@@ -58,19 +58,19 @@ When the customer pays:
 4. `APPROVED` creates the **delivery** in the same database transaction. For a failed payment, the stock release job returns the reserved units to the product, also exactly once.
 5. The frontend shows the result and goes back to the product page with the stock read again.
 
-Neither path trusts the status it is told: a gateway event only triggers a sync, and the backend always asks the gateway for the real status.
+Both paths ask the gateway for the real status before applying it: a gateway event only triggers that check.
 
 ## Architecture
 
 ![AWS architecture: Cloudflare DNS, CloudFront and S3 for the app, API Gateway with SQS and a VPC with ECS Fargate and RDS PostgreSQL, deployed by GitHub Actions with AWS CDK](docs/architecture/aws-architecture.png)
 
 - **Cloudflare** only holds the DNS of `jaider.dev`. Both records are **DNS only** (grey cloud), so TLS ends at AWS with the ACM certificate.
-- **Frontend:** the SPA build lives in a private S3 bucket behind CloudFront (Origin Access Control). Hashed assets are cached for a year; `index.html` is never cached and is invalidated on each deploy. CloudFront adds HSTS, CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy`.
-- **API:** one HTTP API on `api.shop.jaider.dev`. `POST /payment-events` goes **straight to SQS** (no Lambda, no backend involved), so a gateway event is never lost while the backend restarts. Every other route goes through a VPC Link to the Fargate service, found through Cloud Map.
-- **Backend:** one Fargate task. Each new task first runs `prisma migrate deploy` in a `migrate` container; the API container starts only if it succeeds, and the ECS circuit breaker rolls back a failed deployment. Secrets come from Secrets Manager at start, never from the image or the code.
-- **Database:** RDS PostgreSQL 17 in isolated subnets (no Internet route). Connections use TLS with the RDS CA verified.
+- **Frontend:** the SPA build lives in a private S3 bucket behind CloudFront (Origin Access Control). Hashed assets are cached for a year; `index.html` is served with `no-cache` and invalidated on each deploy. CloudFront adds HSTS, CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy`.
+- **API:** one HTTP API on `api.shop.jaider.dev`. `POST /payment-events` goes **straight to SQS**, so gateway events are kept even while the backend restarts. Every other route goes through a VPC Link to the Fargate service, found through Cloud Map.
+- **Backend:** one Fargate task. Each new task first runs `prisma migrate deploy` in a `migrate` container; the API container starts only if it succeeds, and the ECS circuit breaker rolls back a failed deployment. Secrets are injected from Secrets Manager at start.
+- **Database:** RDS PostgreSQL 17 in isolated subnets, reachable only from the service. Connections use TLS with the RDS CA verified.
 - **Images:** product images (WebP, 800 × 800, about 40 KB) are served from their own CloudFront distribution with a one-year immutable cache.
-- **No NAT gateway** (about 33 USD/month saved): tasks run in public subnets with a public IP for outbound calls, and their security group only accepts the VPC Link on port 3000.
+- **Networking:** tasks run in public subnets with a public IP for outbound calls, and their security group only accepts the VPC Link on port 3000.
 
 Infrastructure as code: [infra/README.md](infra/README.md).
 
@@ -90,9 +90,9 @@ docs/
 
 TypeScript, NestJS 12, PostgreSQL with Prisma 7, Jest.
 
-- **Hexagonal architecture (Ports & Adapters).** Each feature (`products`, `checkout`, `customers`, `transactions`, `deliveries`) has `domain/` (entities, value objects, ports), `application/` (use cases) and `infrastructure/` (controllers, DTOs, Prisma repositories, the gateway adapter, the SQS consumer, the scheduler). Dependencies point inward only: domain and application code never import Nest, Prisma or HTTP.
-- **Railway Oriented Programming.** Every use case returns a `Result` and chains its steps with `andThen`/`map`; the first failure switches to the failure track. Expected failures are typed error codes, never exceptions. One mapper turns each code into an HTTP status.
-- **Real-life validations:** the product exists and is active; stock is checked in the quote and reserved atomically before calling the gateway; amounts and fees are computed only by the backend (a body with an amount is rejected); non-existent IDs return 404; a repeated `Idempotency-Key` replays the same transaction and never pays twice; a final transaction never changes or reaches the gateway again.
+- **Hexagonal architecture (Ports & Adapters).** Each feature (`products`, `checkout`, `customers`, `transactions`, `deliveries`) has `domain/` (entities, value objects, ports), `application/` (use cases) and `infrastructure/` (controllers, DTOs, Prisma repositories, the gateway adapter, the SQS consumer, the scheduler). Dependencies point inward only: domain and application code are plain TypeScript, independent of Nest, Prisma and HTTP.
+- **Railway Oriented Programming.** Every use case returns a `Result` and chains its steps with `andThen`/`map`; the first failure switches to the failure track. Expected failures are typed error codes on the failure track. One mapper turns each code into an HTTP status.
+- **Real-life validations:** the product exists and is active; stock is checked in the quote and reserved atomically before calling the gateway; amounts and fees are computed only by the backend (a body with an amount is rejected); non-existent IDs return 404; a repeated `Idempotency-Key` replays the same transaction and pays once; a final transaction stays final.
 
 Details, folder structure and coverage: [backend/README.md](backend/README.md).
 
@@ -102,8 +102,8 @@ TypeScript, React 19, Vite, Tailwind CSS 4, shadcn/ui, Redux Toolkit, Jest + Tes
 
 - **Mobile first**, down to iPhone SE size, with flexbox and grid.
 - **Flux with Redux:** components dispatch actions, thunks hold the side effects, reducers are pure.
-- **Resilient:** the checkout progress is persisted to `localStorage` from a whitelist, so a refresh resumes where the customer was, including polling a payment in flight. Card data and the card token are never persisted.
-- **Card form:** Luhn, expiry and CVC validation, with VISA and MasterCard detection and logos. The card is tokenized in the browser; the raw number never reaches the backend.
+- **Resilient:** the checkout progress is persisted to `localStorage` from a whitelist, so a refresh resumes where the customer was, including polling a payment in flight. The card data and its token live only in memory.
+- **Card form:** Luhn, expiry and CVC validation, with VISA and MasterCard detection and logos. The card is tokenized in the browser and the backend receives only a single-use token.
 - **Summary** in a backdrop with the product amount, the base fee and the delivery fee, all computed by the backend.
 
 Details, folder structure, store tree and coverage: [frontend/README.md](frontend/README.md).
@@ -160,8 +160,8 @@ erDiagram
 ```
 
 - Money is an integer in cents (`COP`); keys are UUIDs; dates are `timestamptz`.
-- A transaction keeps a snapshot of the shipping address and every amount (unit price, product amount, base fee, delivery fee, total), so later price changes never alter it.
-- The database is seeded with 20 dummy products and their images. There is no endpoint to create products.
+- A transaction keeps a snapshot of the shipping address and every amount (unit price, product amount, base fee, delivery fee, total), so it keeps the prices it was paid with.
+- The database is seeded with 20 dummy products and their images.
 
 Every column, enum and business rule: [backend/docs/database/README.md](backend/docs/database/README.md) (source: [schema.dbml](backend/docs/database/schema.dbml)).
 
@@ -185,13 +185,13 @@ Every error has the body `{ statusCode, code, message, details? }`. Request and 
 
 ## Security
 
-- **Card data never reaches the backend.** The browser tokenizes the card with the gateway's public key; the API receives only the single-use token, which is never stored or logged. See [frontend/docs/card-data-security.md](frontend/docs/card-data-security.md).
+- **Card data stays in the browser.** The browser tokenizes the card with the gateway; the API receives only the single-use token and uses it for that payment alone. See [frontend/docs/card-data-security.md](frontend/docs/card-data-security.md).
 - **Secrets** live in AWS Secrets Manager and are injected into the task at start. Only `.env.example` files with placeholders are in the repository.
 - **Amounts** are computed only by the backend; the integrity signature is built server-side.
-- **Gateway events** are verified with their checksum (SHA-256, constant-time compare) and never trusted: the backend asks the gateway for the real status.
+- **Gateway events** are verified with their checksum (SHA-256, constant-time compare) and only trigger a sync: the backend asks the gateway for the real status.
 - **HTTPS everywhere** (TLS 1.2+), HSTS and security headers on the app (CloudFront) and the API (Helmet). Strict CSP on both. API throttling at API Gateway.
 - **Personal data:** customer email and phone are masked in every response.
-- **Least privilege:** CI deploys through GitHub OIDC with a role limited to this repository's `production` environment; no AWS keys are stored in GitHub.
+- **Least privilege:** CI deploys through GitHub OIDC with a role limited to this repository's `production` environment, with short-lived credentials.
 
 ## Test coverage
 
@@ -211,7 +211,7 @@ GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint,
 1. `deploy-backend`: builds the Docker images, deploys `ShopBackendStack` and smoke-tests `/health`.
 2. `deploy-frontend`: builds the SPA against the deployed API, deploys `ShopFrontendStack` and checks the page loads.
 
-AWS credentials come from GitHub OIDC; nothing is deployed from a laptop. Setup and one-time steps: [infra/README.md](infra/README.md).
+Every deploy runs in CI with short-lived AWS credentials from GitHub OIDC. Setup and one-time steps: [infra/README.md](infra/README.md).
 
 Work happened on feature branches merged into `develop` through pull requests, and `develop` reached `main` through release branches.
 
@@ -264,10 +264,16 @@ npm run dev
 
 ## AI assistance
 
-This project was built with an AI coding assistant, **Claude Code**, used from the terminal and the editor as a pair programmer. The author set the requirements, made the decisions and reviewed every change. The assistant was used to:
+I used an AI coding assistant, **Claude Code**, as a pair programmer, as the test recommends. I owned the product and the technical decisions and reviewed every change before it was merged.
 
-- turn the requirements into a design and a step-by-step plan per feature (in `docs/plans/` and `docs/superpowers/`);
-- implement each step with test-driven development: write the failing test, then the code;
-- review the code for bugs, security issues and missing tests before each pull request;
-- write the AWS CDK infrastructure and the CI pipeline, and debug the first deploys from their logs;
-- write the documentation.
+**What I did**
+- Defined the architecture and its trade-offs: hexagonal backend with ROP, Redux with refresh recovery, and on AWS, ECS Fargate behind API Gateway with a VPC Link and Cloud Map, with the payment events going from API Gateway straight to SQS.
+- Set up the cloud accounts by hand: the AWS account and its budget alert, the ACM certificates, the GitHub OIDC provider and deploy role, the secrets in Secrets Manager, the GitHub `production` environment, the Cloudflare DNS records and the payment gateway sandbox events URL.
+- Set the scope and the release process: feature branches, pull requests to `develop` and versioned releases to `main`, and what went into the MVP.
+- Reviewed each pull request, tested the deployed app with the sandbox cards and found the problems that only showed up in production, such as the card logos, the favicon and the development code to clean up before the delivery.
+
+**What the assistant did**
+- Turned the requirements into designs and step-by-step plans (`docs/plans/`, `docs/superpowers/`), which I reviewed and approved before any code was written.
+- Wrote code and tests with test-driven development, following those plans.
+- Wrote the AWS CDK stacks and the CI pipeline, and helped read the logs of the failed deploys to find their causes.
+- Drafted the documentation, which I edited.
