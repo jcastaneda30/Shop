@@ -23,6 +23,8 @@ export interface FrontendStackProps extends cdk.StackProps {
 const HOST_PATTERN = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d+)?$/i;
 
 function assertHost(name: string, value: string): void {
+  // A token (e.g. another stack's distribution domain) is only known at deploy time.
+  if (cdk.Token.isUnresolved(value)) return;
   if (!HOST_PATTERN.test(value)) {
     throw new Error(`${name} must be a bare host name without scheme or path, got "${value}"`);
   }

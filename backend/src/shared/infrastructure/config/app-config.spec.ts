@@ -72,4 +72,28 @@ describe('loadAppConfig', () => {
 
     expect(config.aws.paymentEventsQueueUrl).toBeUndefined();
   });
+
+  it('builds databaseUrl from DB_* when DATABASE_URL is absent', () => {
+    const config = loadAppConfig({
+      ...validEnv,
+      DATABASE_URL: undefined,
+      DB_HOST: 'db.internal',
+      DB_PORT: '5432',
+      DB_USERNAME: 'shop',
+      DB_PASSWORD: 'secret',
+      DB_NAME: 'shop',
+    });
+
+    expect(config.databaseUrl).toBe(
+      'postgresql://shop:secret@db.internal:5432/shop',
+    );
+  });
+
+  it('reports a missing database configuration', () => {
+    expect(() =>
+      loadAppConfig({ ...validEnv, DATABASE_URL: undefined }),
+    ).toThrow(
+      'DATABASE_URL (or DB_HOST, DB_PORT, DB_USERNAME, DB_PASSWORD, DB_NAME) is required',
+    );
+  });
 });

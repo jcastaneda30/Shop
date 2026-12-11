@@ -10,7 +10,7 @@ src/generated
 docs
 localstack
 docker-compose.yml
-prisma/seed*
+prisma/seed-images
 prisma/upload-seed-images.ts
 Dockerfile
 .dockerignore

@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  infra:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      # Dummy values: synth only checks that the app builds a valid template.
+      - run: >-
+          npx cdk synth
+          -c certificateArn=arn:aws:acm:us-east-1:111111111111:certificate/00000000-0000-0000-0000-000000000000
+          -c paymentGatewayBaseUrl=https://sandbox.example.test/v1
+
+  deploy:
+    # Only a push to main deploys, and only after every test job passed.
+    needs: [backend, frontend, infra]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - run: npm ci
+      - name: Deploy the backend stack
+        run: >-
+          npx cdk deploy ShopBackendStack
+          --require-approval never
+          --outputs-file cdk-outputs.json
+          -c certificateArn=${{ vars.CERTIFICATE_ARN }}
+          -c paymentGatewayBaseUrl=${{ vars.PAYMENT_GATEWAY_BASE_URL }}
+      - name: Smoke test
+        # The default execute-api URL works before the Cloudflare record exists.
+        run: |
+          endpoint=$(jq -r '.ShopBackendStack.ApiEndpoint' cdk-outputs.json)
+          curl -fsS --retry 10 --retry-delay 15 --retry-all-errors "$endpoint/health"
+      - name: Stack outputs
+        run: jq '.ShopBackendStack' cdk-outputs.json

@@ -1,13 +1,16 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client';
+import { resolveDatabaseUrl } from '../src/shared/infrastructure/config/database-url';
 import { SEED_PRODUCTS, imageObjectKey } from './seed-data';
 
 const IMAGE_SIZE_IN_PIXELS = 800;
 
 async function main(): Promise<void> {
   const prisma = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+    adapter: new PrismaPg({
+      connectionString: resolveDatabaseUrl(process.env, 'node-pg'),
+    }),
   });
   try {
     for (const { images, ...product } of SEED_PRODUCTS) {
