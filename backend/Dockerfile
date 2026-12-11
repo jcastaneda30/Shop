@@ -1,13 +1,17 @@
 # syntax=docker/dockerfile:1
 
-# Two images from one Dockerfile:
+# Three images from one Dockerfile:
 #   docker build -t shop-backend .                           API (default, last stage)
-#   docker build --target migrate -t shop-backend-migrate .  migrations, run once per deploy
+#   docker build --target migrate -t shop-backend-migrate .  migrations, run before each new task
+#   docker build --target seed -t shop-backend-seed .        dummy products, run once by hand
 # Secrets are not baked in: they arrive as environment variables at runtime
 # (Secrets Manager through ECS, or --env-file locally).
 
 FROM node:26-alpine AS base
 WORKDIR /app
+# CA bundle to verify the RDS server certificate (DB_SSL_ROOT_CERT). ADD from a URL
+# creates the file with mode 600, which the node user could not read.
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/certs/rds-global-bundle.pem
 
 # Build: install everything, generate the Prisma client (postinstall) and compile.
 # OpenSSL lets the Prisma engines postinstall pick the right schema engine for Alpine.
@@ -15,6 +19,8 @@ FROM base AS build
 RUN apk add --no-cache openssl
 COPY package.json package-lock.json prisma.config.ts ./
 COPY prisma/schema.prisma ./prisma/
+# prisma.config.ts imports it, and the postinstall `prisma generate` loads that config.
+COPY src/shared/infrastructure/config/database-url.ts ./src/shared/infrastructure/config/
 RUN npm ci
 COPY nest-cli.json tsconfig.json tsconfig.build.json ./
 COPY src ./src
@@ -35,8 +41,21 @@ COPY --from=build /app/node_modules ./node_modules
 COPY package.json prisma.config.ts ./
 COPY prisma/schema.prisma ./prisma/
 COPY prisma/migrations ./prisma/migrations
+COPY src/shared/infrastructure/config/database-url.ts ./src/shared/infrastructure/config/
 USER node
 ENTRYPOINT ["node_modules/.bin/prisma", "migrate", "deploy"]
+
+# Seed: loads the dummy products (idempotent upsert). Not part of the deploy: it would
+# reset the stock. Run once as a one-off task.
+FROM base AS seed
+RUN apk add --no-cache openssl
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/src/generated ./src/generated
+COPY package.json prisma.config.ts ./
+COPY prisma/schema.prisma prisma/seed.ts prisma/seed-data.ts ./prisma/
+COPY src/shared/infrastructure/config/database-url.ts ./src/shared/infrastructure/config/
+USER node
+ENTRYPOINT ["node_modules/.bin/prisma", "db", "seed"]
 
 # API: only the compiled app and its production dependencies. No Prisma CLI.
 FROM base AS runtime
