@@ -10,9 +10,12 @@
 FROM node:26-alpine AS base
 WORKDIR /app
 # CA bundle to verify the RDS server certificate (DB_SSL_ROOT_CERT). ADD from a URL
-# creates the file with mode 600, which the node user could not read.
+# creates the file with mode 600, which the node user could not read. --chmod also
+# applies to the folders ADD creates, and a 644 folder cannot be entered, so the
+# folder is created first with mkdir (755).
 # The us-east-1 bundle, not the global one: prisma migrate deploy trusts only the
 # first certificate of the file, and here it is the CA the database is pinned to.
+RUN mkdir -p /app/certs
 ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/us-east-1/us-east-1-bundle.pem /app/certs/rds-us-east-1-bundle.pem
 
 # Build: install everything, generate the Prisma client (postinstall) and compile.

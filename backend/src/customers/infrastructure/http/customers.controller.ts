@@ -8,13 +8,22 @@ import {
   Post,
   Res,
 } from '@nestjs/common';
+import {
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { Response } from 'express';
+import { ApiErrorResponses } from '../../../shared/infrastructure/http/error-response.dto';
 import { sendResult } from '../../../shared/infrastructure/http/send-result';
 import { GetCustomerUseCase } from '../../application/use-cases/get-customer-use-case';
 import { RegisterCustomerUseCase } from '../../application/use-cases/register-customer-use-case';
 import { CreateCustomerRequestDto } from './dto/create-customer-request.dto';
 import { CustomerResponseDto } from './dto/customer-response.dto';
 
+@ApiTags('customers')
 @Controller('customers')
 export class CustomersController {
   constructor(
@@ -24,6 +33,16 @@ export class CustomersController {
 
   /** 201 when the customer is created, 200 when an existing email is updated. */
   @Post()
+  @ApiOperation({ summary: 'Register the guest customer who pays' })
+  @ApiCreatedResponse({
+    type: CustomerResponseDto,
+    description: 'The customer was created.',
+  })
+  @ApiOkResponse({
+    type: CustomerResponseDto,
+    description: 'The email already existed; its name and phone were updated.',
+  })
+  @ApiErrorResponses('VALIDATION_ERROR')
   async register(
     @Body() body: CreateCustomerRequestDto,
     @Res({ passthrough: true }) response: Response,
@@ -40,6 +59,10 @@ export class CustomersController {
   }
 
   @Get(':id')
+  @ApiOperation({ summary: 'Get a customer, with the contact data masked' })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOkResponse({ type: CustomerResponseDto })
+  @ApiErrorResponses('VALIDATION_ERROR', 'CUSTOMER_NOT_FOUND')
   async get(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ): Promise<CustomerResponseDto> {
