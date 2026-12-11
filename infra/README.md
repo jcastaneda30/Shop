@@ -1,6 +1,41 @@
 # Shop infrastructure (AWS CDK)
 
-TypeScript CDK app. Today it holds the frontend stack (`lib/frontend-stack.ts`); the backend adds its stacks to `bin/app.ts` later. Nothing here is deployed by CI or by these commands.
+TypeScript CDK app with two stacks: `ShopBackendStack` (`lib/backend-stack.ts`) and `ShopFrontendStack` (`lib/frontend-stack.ts`). GitHub Actions deploys them from `main` after every test job passes (`.github/workflows/ci.yml`); nobody deploys from a laptop. Design: [docs/superpowers/specs/2026-12-10-aws-deploy-design.md](../docs/superpowers/specs/2026-12-10-aws-deploy-design.md).
+
+## Backend architecture
+
+```text
+Payment gateway ──POST /payment-events──┐
+Browser ──HTTPS── api.shop.jaider.dev ──┤
+                                        ▼
+                         API Gateway HTTP API (custom domain, ACM cert)
+                          ├─ POST /payment-events ─► SQS payment-events ─(5 receives)─► DLQ
+                          └─ $default ─► VPC Link ─► Cloud Map ─► ECS Fargate task (NestJS :3000)
+                                                                   └─► RDS PostgreSQL 17 (isolated subnet)
+Browser ──HTTPS── <id>.cloudfront.net ─► CloudFront ─► S3 product images
+```
+
+- No NAT gateway: tasks run in public subnets with a public IP for outbound calls; their security group accepts only the VPC Link on port 3000.
+- Each new task runs `prisma migrate deploy` in a `migrate` container first; the API container starts only if it succeeds, and the ECS circuit breaker rolls back a failed deployment.
+- One database user for migrations and the API (known trade-off: a data-only user needs an extra SQL step and secret).
+- Rough cost: 35–40 USD/month (Fargate ~18, RDS ~14, public IPv4 ~3.6, the rest under 3).
+
+## CI deploy setup (done once, 2026-12-10)
+
+- Account `666809319313`, `us-east-1`, `cdk bootstrap` done.
+- IAM role `shop-github-deploy`, trusted through GitHub OIDC only for this repo's `production` environment; it may only assume the `cdk-hnb659fds-*` roles.
+- Secrets Manager secret `shop/payment-gateway` with `PAYMENT_GATEWAY_PUBLIC_KEY`, `PAYMENT_GATEWAY_PRIVATE_KEY`, `PAYMENT_GATEWAY_INTEGRITY_SECRET`, `PAYMENT_GATEWAY_EVENTS_SECRET` (created by hand, never in code).
+- GitHub environment `production` (branch `main`) variables: `AWS_REGION`, `AWS_DEPLOY_ROLE_ARN`, `CERTIFICATE_ARN`, `PAYMENT_GATEWAY_BASE_URL`.
+
+## After the first backend deploy (once)
+
+The deploy job prints the stack outputs.
+
+1. In Cloudflare, add `api.shop` CNAME → `ApiDomainTarget`, proxy **DNS only**. Check: `curl https://api.shop.jaider.dev/health`.
+2. In CloudShell (`us-east-1`), run the `SeedCommand` output to load the products.
+3. In the payment gateway's sandbox dashboard, set the events URL to `https://api.shop.jaider.dev/payment-events` (no trailing slash).
+
+Tear down from CloudShell with `npx cdk destroy --all` (same context values). The images bucket is retained and the database leaves a final snapshot.
 
 ## Commands
 
@@ -14,16 +49,19 @@ npx cdk synth \
   -c paymentGatewayApiDomain=sandbox.payment-gateway.example
 ```
 
-`synth` and the tests need no AWS credentials (the stack is environment-agnostic, no lookups). TypeScript 7 has no JS compiler API, so ts-jest and ts-node do not work: Jest transpiles with Babel (same as `frontend/`) and `cdk` runs the app through `tsx` (see `cdk.json`). `tsc` only type-checks. If the snapshot changes on purpose, run `npx jest -u`.
+`synth` and the tests need no AWS credentials: the account's availability zones are pinned in `cdk.json`. `apiDomainName` and `appDomainName` default to the values in `cdk.json`. TypeScript 7 has no JS compiler API, so ts-jest and ts-node do not work: Jest transpiles with Babel (same as `frontend/`) and `cdk` runs the app through `tsx` (see `cdk.json`). `tsc` only type-checks. If the snapshot changes on purpose, run `npx jest -u`.
 
-## Frontend stack parameters (CDK context, `-c key=value`)
+## CDK context (`-c key=value`), read by `lib/deploy-config.ts`
 
 | Key | Required | Meaning |
 | --- | --- | --- |
-| `apiDomain` | yes | Backend API host, used in CSP `connect-src` |
-| `imagesDomain` | yes | Images CDN host, used in CSP `img-src` |
-| `paymentGatewayApiDomain` | yes | Payment gateway sandbox API host, used in CSP `connect-src` (card tokenization calls) |
-| `domainName` + `certificateArn` | both or neither | Custom domain and its ACM certificate (us-east-1) |
+| `certificateArn` | yes | ACM certificate (us-east-1) covering both domains |
+| `paymentGatewayBaseUrl` | yes | Payment gateway sandbox base URL (`https`, must contain `sandbox`). Its host goes in the frontend CSP `connect-src` |
+| `apiDomainName` | default in `cdk.json` | `api.shop.jaider.dev` |
+| `appDomainName` | default in `cdk.json` | `shop.jaider.dev` |
+| `frontendDist` | deploy only | Path to the built SPA |
+
+The frontend CSP gets the API host from `apiDomainName` and the images host from the backend stack's images distribution.
 
 Hosts are bare names, no scheme. Outputs: `AppUrl`, `BucketName`, `DistributionId`.
 

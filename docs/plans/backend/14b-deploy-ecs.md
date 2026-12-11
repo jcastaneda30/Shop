@@ -1,5 +1,7 @@
 # Backend 14b — Deploy on AWS ECS Fargate
 
+> **Superseded** by [the AWS deployment design](../../superpowers/specs/2026-12-10-aws-deploy-design.md) and [its plan](../../superpowers/plans/2026-12-10-aws-deploy.md): one HTTP API with Cloud Map instead of CloudFront + ALB, deployed from CI.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Deploy the API image from [14a](14a-docker-image.md) with infrastructure as code (AWS CDK in TypeScript) so it is reachable over HTTPS. The deployment includes:
