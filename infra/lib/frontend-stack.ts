@@ -1,7 +1,9 @@
 import * as cdk from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
+import * as path from 'node:path';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 
@@ -18,6 +20,8 @@ export interface FrontendStackProps extends cdk.StackProps {
    * certificate always allows TLS 1.0.
    */
   customDomain?: { domainName: string; certificateArn: string };
+  /** Built SPA (frontend/dist) to publish. Without it the stack publishes nothing, so tests and synth need no build. */
+  siteContentPath?: string;
 }
 
 const HOST_PATTERN = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d+)?$/i;
@@ -118,9 +122,36 @@ export class FrontendStack extends cdk.Stack {
       })),
     });
 
+    if (props.siteContentPath) this.publish(props.siteContentPath, bucket, distribution);
+
     new cdk.CfnOutput(this, 'AppUrl', { value: `https://${distribution.distributionDomainName}` });
     new cdk.CfnOutput(this, 'BucketName', { value: bucket.bucketName });
     new cdk.CfnOutput(this, 'DistributionId', { value: distribution.distributionId });
+  }
+
+  /**
+   * Uploads the hashed assets first and index.html last, so a new index.html never points at
+   * missing files. Old assets are kept: a tab opened before the deploy may still request them.
+   */
+  private publish(dist: string, bucket: s3.Bucket, distribution: cloudfront.Distribution): void {
+    const assets = new s3deploy.BucketDeployment(this, 'SiteAssets', {
+      sources: [s3deploy.Source.asset(path.join(dist, 'assets'))],
+      destinationBucket: bucket,
+      destinationKeyPrefix: 'assets/',
+      prune: false,
+      cacheControl: [s3deploy.CacheControl.fromString('public, max-age=31536000, immutable')],
+    });
+    const site = new s3deploy.BucketDeployment(this, 'SiteIndex', {
+      sources: [s3deploy.Source.asset(dist, { exclude: ['assets/**'] })],
+      destinationBucket: bucket,
+      // Excluded keys are also left alone by the prune.
+      exclude: ['assets/*'],
+      prune: true,
+      cacheControl: [s3deploy.CacheControl.fromString('no-cache')],
+      distribution,
+      distributionPaths: ['/index.html'],
+    });
+    site.node.addDependency(assets);
   }
 
   /** Security headers plus an explicit Cache-Control for the browser. */

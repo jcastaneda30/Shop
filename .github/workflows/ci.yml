@@ -148,3 +148,63 @@ jobs:
           curl -fsS --retry 10 --retry-delay 15 --retry-all-errors "$endpoint/health"
       - name: Stack outputs
         run: jq '.ShopBackendStack' cdk-outputs.json
+
+  deploy-frontend:
+    # Needs the backend stack: the frontend CSP takes the images domain from its outputs.
+    needs: [frontend, infra, deploy-backend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    concurrency:
+      group: production-frontend
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      # This repository uses SHA-256 object IDs. actions/checkout creates a SHA-1 repository
+      # and fetches by commit ID, which fails; `git clone` detects the remote's format.
+      - name: Checkout
+        working-directory: .
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $auth" clone --depth 1 --branch "$BRANCH" \
+            "https://github.com/${{ github.repository }}.git" .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            infra/package-lock.json
+      - name: Build the frontend
+        working-directory: frontend
+        env:
+          VITE_API_URL: https://api.shop.jaider.dev
+          VITE_PAYMENT_GATEWAY_URL: ${{ vars.PAYMENT_GATEWAY_BASE_URL }}
+        run: npm ci && npm run build
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - run: npm ci
+      - name: Deploy the frontend stack
+        run: >-
+          npx cdk deploy ShopFrontendStack --exclusively
+          --require-approval never
+          --outputs-file cdk-outputs.json
+          -c certificateArn=${{ vars.CERTIFICATE_ARN }}
+          -c paymentGatewayBaseUrl=${{ vars.PAYMENT_GATEWAY_BASE_URL }}
+          -c frontendDist=../frontend/dist
+      - name: Smoke test
+        run: |
+          url=$(jq -r '.ShopFrontendStack.AppUrl' cdk-outputs.json)
+          curl -fsS --retry 5 --retry-delay 10 --retry-all-errors "$url" | grep -qi '<div id="root"'
+      - name: Stack outputs
+        run: jq '.ShopFrontendStack' cdk-outputs.json

@@ -1,3 +1,6 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import * as cdk from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { FrontendStack } from '../lib/frontend-stack';
@@ -134,6 +137,33 @@ describe('FrontendStack', () => {
     t.hasOutput('AppUrl', {});
     t.hasOutput('BucketName', {});
     t.hasOutput('DistributionId', {});
+  });
+
+  it('publishes nothing without a content path', () => {
+    t.resourceCountIs('Custom::CDKBucketDeployment', 0);
+  });
+
+  it('publishes the site when a content path is given', () => {
+    const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'dist-'));
+    fs.mkdirSync(path.join(dist, 'assets'));
+    fs.writeFileSync(path.join(dist, 'index.html'), '<!doctype html>');
+    fs.writeFileSync(path.join(dist, 'assets', 'app-abc123.js'), '');
+    const site = Template.fromStack(
+      new FrontendStack(new cdk.App(), 'Site', { ...props, siteContentPath: dist }),
+    );
+
+    // Hashed assets first, kept across deploys (an open tab may still request the old ones).
+    site.hasResourceProperties('Custom::CDKBucketDeployment', {
+      Prune: false,
+      SystemMetadata: { 'cache-control': 'public, max-age=31536000, immutable' },
+    });
+    // Then index.html and the rest, which invalidates the cached index.html.
+    site.hasResourceProperties('Custom::CDKBucketDeployment', {
+      Prune: true,
+      Exclude: ['assets/*'],
+      DistributionPaths: ['/index.html'],
+      SystemMetadata: { 'cache-control': 'no-cache' },
+    });
   });
 
   it('rejects a domain with a scheme', () => {

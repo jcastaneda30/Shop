@@ -35,6 +35,13 @@ The deploy job prints the stack outputs.
 2. In CloudShell (`us-east-1`), run the `SeedCommand` output to load the products.
 3. In the payment gateway's sandbox dashboard, set the events URL to `https://api.shop.jaider.dev/payment-events` (no trailing slash).
 
+## After the first frontend deploy (once)
+
+The `deploy-frontend` job runs after `deploy-backend` (its CSP needs the images domain from the backend stack). It builds `frontend/` with `VITE_API_URL=https://api.shop.jaider.dev`, uploads the hashed `assets/` first (kept across deploys) and `index.html` last, then invalidates `/index.html`.
+
+1. In Cloudflare, add `shop` CNAME → the host of the `AppUrl` output (`<id>.cloudfront.net`), proxy **DNS only**.
+2. Open `https://shop.jaider.dev`, buy with a sandbox card and check the console has no CSP errors.
+
 Tear down from CloudShell with `npx cdk destroy --all` (same context values). The images bucket is retained and the database leaves a final snapshot.
 
 ## Commands
